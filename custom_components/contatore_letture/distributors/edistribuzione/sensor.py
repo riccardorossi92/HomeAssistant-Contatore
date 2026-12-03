@@ -41,12 +41,12 @@ def _device_info_account(entry: ConfigEntry) -> dict:
     identico pattern di pcf_common.sensor._device_info_account /
     PcfPodConfiguratiSensor.
     """
-    return dict(
-        identifiers={(DOMAIN, entry.entry_id)},
-        name="E-Distribuzione",
-        manufacturer="E-Distribuzione",
-        model="Account API",
-    )
+    return {
+        "identifiers": {(DOMAIN, entry.entry_id)},
+        "name": "E-Distribuzione",
+        "manufacturer": "E-Distribuzione",
+        "model": "Account API",
+    }
 
 
 def _device_info_pod(entry: ConfigEntry, pod: str, id_padre: str | None = None) -> dict:
@@ -55,12 +55,12 @@ def _device_info_pod(entry: ConfigEntry, pod: str, id_padre: str | None = None) 
     Il collegamento usa via_device_id su HA 2026.8+ e via_device sulle
     versioni precedenti: vedi device_helpers.collega_al_padre.
     """
-    info = dict(
-        identifiers={(DOMAIN, f"{entry.entry_id}_{pod}")},
-        name=f"POD {pod}",
-        manufacturer="E-Distribuzione",
-        model="Punto di prelievo",
-    )
+    info = {
+        "identifiers": {(DOMAIN, f"{entry.entry_id}_{pod}")},
+        "name": f"POD {pod}",
+        "manufacturer": "E-Distribuzione",
+        "model": "Punto di prelievo",
+    }
     return collega_al_padre(info, {(DOMAIN, entry.entry_id)}, id_padre)
 
 

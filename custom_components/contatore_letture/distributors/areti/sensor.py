@@ -25,21 +25,21 @@ def _device_info_account(entry: ConfigEntry) -> dict:
     stesso identico pattern di pcf_common/edistribuzione: la sua esistenza
     reale e' anche cio' che fa funzionare via_device dei dispositivi
     per-POD (vedi il commento equivalente in edistribuzione/sensor.py)."""
-    return dict(
-        identifiers={(DOMAIN, entry.entry_id)},
-        name="Areti",
-        manufacturer="Areti",
-        model="Account portale",
-    )
+    return {
+        "identifiers": {(DOMAIN, entry.entry_id)},
+        "name": "Areti",
+        "manufacturer": "Areti",
+        "model": "Account portale",
+    }
 
 
 def _device_info_pod(entry: ConfigEntry, pod: str, id_padre: str | None = None) -> dict:
-    info = dict(
-        identifiers={(DOMAIN, f"{entry.entry_id}_{pod}")},
-        name=f"POD {pod}",
-        manufacturer="Areti",
-        model="Punto di prelievo",
-    )
+    info = {
+        "identifiers": {(DOMAIN, f"{entry.entry_id}_{pod}")},
+        "name": f"POD {pod}",
+        "manufacturer": "Areti",
+        "model": "Punto di prelievo",
+    }
     return collega_al_padre(info, {(DOMAIN, entry.entry_id)}, id_padre)
 
 

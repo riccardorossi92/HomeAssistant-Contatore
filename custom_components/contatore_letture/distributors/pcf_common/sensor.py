@@ -20,12 +20,12 @@ from .const import CONF_PODS
 
 def _device_info_account(entry: ConfigEntry, display_name: str) -> dict:
     """Dispositivo 'account': raggruppa i sensori generali dell'istanza."""
-    return dict(
-        identifiers={(DOMAIN, entry.entry_id)},
-        name=entry.title,
-        manufacturer=display_name,
-        model="Account API",
-    )
+    return {
+        "identifiers": {(DOMAIN, entry.entry_id)},
+        "name": entry.title,
+        "manufacturer": display_name,
+        "model": "Account API",
+    }
 
 
 def _device_info_pod(
@@ -36,12 +36,12 @@ def _device_info_pod(
     Il collegamento usa via_device_id su HA 2026.8+ e via_device sulle
     versioni precedenti: vedi device_helpers.collega_al_padre.
     """
-    info = dict(
-        identifiers={(DOMAIN, f"{entry.entry_id}_{pod}")},
-        name=f"POD {pod}",
-        manufacturer=display_name,
-        model="Punto di prelievo",
-    )
+    info = {
+        "identifiers": {(DOMAIN, f"{entry.entry_id}_{pod}")},
+        "name": f"POD {pod}",
+        "manufacturer": display_name,
+        "model": "Punto di prelievo",
+    }
     return collega_al_padre(info, {(DOMAIN, entry.entry_id)}, id_padre)
 
 

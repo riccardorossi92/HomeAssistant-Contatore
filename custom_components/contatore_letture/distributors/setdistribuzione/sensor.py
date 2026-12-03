@@ -22,21 +22,21 @@ from .coordinator import SetDistribuzioneCoordinator
 def _device_info_account(entry: ConfigEntry) -> dict:
     """Dispositivo "genitore" per tutti i POD di questa config entry -
     stesso identico pattern di pcf_common/edistribuzione/areti/ireti."""
-    return dict(
-        identifiers={(DOMAIN, entry.entry_id)},
-        name="SET Distribuzione",
-        manufacturer="SET Distribuzione",
-        model="Account portale",
-    )
+    return {
+        "identifiers": {(DOMAIN, entry.entry_id)},
+        "name": "SET Distribuzione",
+        "manufacturer": "SET Distribuzione",
+        "model": "Account portale",
+    }
 
 
 def _device_info_pod(entry: ConfigEntry, pod: str, id_padre: str | None = None) -> dict:
-    info = dict(
-        identifiers={(DOMAIN, f"{entry.entry_id}_{pod}")},
-        name=f"POD {pod}",
-        manufacturer="SET Distribuzione",
-        model="Punto di prelievo",
-    )
+    info = {
+        "identifiers": {(DOMAIN, f"{entry.entry_id}_{pod}")},
+        "name": f"POD {pod}",
+        "manufacturer": "SET Distribuzione",
+        "model": "Punto di prelievo",
+    }
     return collega_al_padre(info, {(DOMAIN, entry.entry_id)}, id_padre)
 
 
