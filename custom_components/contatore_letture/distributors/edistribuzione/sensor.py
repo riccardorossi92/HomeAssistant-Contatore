@@ -14,7 +14,6 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import UnitOfEnergy
 from homeassistant.core import callback
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.restore_state import RestoreEntity
@@ -29,7 +28,7 @@ from .coordinator import EdistribuzioneCoordinator
 from .fasce import FASCE, mese_precedente
 
 
-def _device_info_account(entry: ConfigEntry) -> DeviceInfo:
+def _device_info_account(entry: ConfigEntry) -> dict:
     """Dispositivo "genitore" per tutti i POD di questa config entry.
 
     Prima mancava: _device_info_pod dichiarava via_device puntando a
@@ -42,7 +41,7 @@ def _device_info_account(entry: ConfigEntry) -> DeviceInfo:
     identico pattern di pcf_common.sensor._device_info_account /
     PcfPodConfiguratiSensor.
     """
-    return DeviceInfo(
+    return dict(
         identifiers={(DOMAIN, entry.entry_id)},
         name="E-Distribuzione",
         manufacturer="E-Distribuzione",
@@ -50,13 +49,13 @@ def _device_info_account(entry: ConfigEntry) -> DeviceInfo:
     )
 
 
-def _device_info_pod(entry: ConfigEntry, pod: str, id_padre: str | None = None) -> DeviceInfo:
+def _device_info_pod(entry: ConfigEntry, pod: str, id_padre: str | None = None) -> dict:
     """Dispositivo per un singolo POD, agganciato all'account.
 
     Il collegamento usa via_device_id su HA 2026.8+ e via_device sulle
     versioni precedenti: vedi device_helpers.collega_al_padre.
     """
-    info = DeviceInfo(
+    info = dict(
         identifiers={(DOMAIN, f"{entry.entry_id}_{pod}")},
         name=f"POD {pod}",
         manufacturer="E-Distribuzione",

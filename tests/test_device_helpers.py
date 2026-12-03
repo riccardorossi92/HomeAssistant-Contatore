@@ -6,6 +6,9 @@ impedire del tutto la creazione delle entita'.
 """
 from __future__ import annotations
 
+import importlib
+from types import SimpleNamespace
+
 import pytest
 
 from custom_components.contatore_letture import device_helpers as dh
@@ -42,3 +45,18 @@ def test_collega_al_padre_ripiega_su_via_device_senza_id():
     dh.collega_al_padre(info, {(DOMAIN, "e1")}, None)
     assert info["via_device"] == (DOMAIN, "e1")
     assert "via_device_id" not in info
+
+
+@pytest.mark.parametrize(
+    "distributore", ["areti", "edistribuzione", "edyna", "ireti", "pcf_common", "setdistribuzione"]
+)
+def test_device_info_sono_dizionari_normali(distributore):
+    """Non DeviceInfo: usarlo come dizionario e' deprecato da HA 2026.12."""
+    modulo = importlib.import_module(
+        f"custom_components.contatore_letture.distributors.{distributore}.sensor"
+    )
+    entry = SimpleNamespace(entry_id="abc", title="Titolo")
+    nome = ("Nome",) if distributore == "pcf_common" else ()
+
+    assert type(modulo._device_info_account(entry, *nome)) is dict
+    assert type(modulo._device_info_pod(entry, "IT001", *nome, "id-padre")) is dict

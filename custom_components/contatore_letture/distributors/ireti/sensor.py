@@ -9,7 +9,6 @@ from datetime import date
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import callback
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -20,10 +19,10 @@ from ...device_helpers import assicura_dispositivo_padre, collega_al_padre
 from .coordinator import IretiCoordinator
 
 
-def _device_info_account(entry: ConfigEntry) -> DeviceInfo:
+def _device_info_account(entry: ConfigEntry) -> dict:
     """Dispositivo "genitore" per tutti i POD di questa config entry -
     stesso identico pattern di pcf_common/edistribuzione/areti."""
-    return DeviceInfo(
+    return dict(
         identifiers={(DOMAIN, entry.entry_id)},
         name="Ireti",
         manufacturer="Ireti",
@@ -31,8 +30,8 @@ def _device_info_account(entry: ConfigEntry) -> DeviceInfo:
     )
 
 
-def _device_info_pod(entry: ConfigEntry, pod: str, id_padre: str | None = None) -> DeviceInfo:
-    info = DeviceInfo(
+def _device_info_pod(entry: ConfigEntry, pod: str, id_padre: str | None = None) -> dict:
+    info = dict(
         identifiers={(DOMAIN, f"{entry.entry_id}_{pod}")},
         name=f"POD {pod}",
         manufacturer="Ireti",

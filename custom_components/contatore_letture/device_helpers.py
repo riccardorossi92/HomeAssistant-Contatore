@@ -16,6 +16,11 @@ via_device_id pero' non esiste prima di HA 2026.8, e questa integrazione
 supporta da 2025.4 in su: usarlo incondizionatamente taglierebbe fuori
 tutti gli utenti su versioni precedenti. Quindi si sceglie a runtime in
 base alla versione di Home Assistant, e il minimo dichiarato resta 2025.4.
+
+I device_info sono dizionari normali, non DeviceInfo: da HA 2026.12
+DeviceInfo e' una dataclass e usarlo come dizionario (dict(), assegnazione
+per chiave) e' deprecato fino alla rimozione in 2027.12, mentre prima della
+2026.12 non ha attributi. Un dizionario funziona su tutte le versioni.
 """
 from __future__ import annotations
 

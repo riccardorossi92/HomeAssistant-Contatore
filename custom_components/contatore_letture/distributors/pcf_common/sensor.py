@@ -7,7 +7,6 @@ from datetime import date
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import callback
-from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -19,9 +18,9 @@ from ...device_helpers import assicura_dispositivo_padre, collega_al_padre
 from .const import CONF_PODS
 
 
-def _device_info_account(entry: ConfigEntry, display_name: str) -> DeviceInfo:
+def _device_info_account(entry: ConfigEntry, display_name: str) -> dict:
     """Dispositivo 'account': raggruppa i sensori generali dell'istanza."""
-    return DeviceInfo(
+    return dict(
         identifiers={(DOMAIN, entry.entry_id)},
         name=entry.title,
         manufacturer=display_name,
@@ -31,13 +30,13 @@ def _device_info_account(entry: ConfigEntry, display_name: str) -> DeviceInfo:
 
 def _device_info_pod(
     entry: ConfigEntry, pod: str, display_name: str, id_padre: str | None = None
-) -> DeviceInfo:
+) -> dict:
     """Dispositivo per un singolo POD, agganciato all'account.
 
     Il collegamento usa via_device_id su HA 2026.8+ e via_device sulle
     versioni precedenti: vedi device_helpers.collega_al_padre.
     """
-    info = DeviceInfo(
+    info = dict(
         identifiers={(DOMAIN, f"{entry.entry_id}_{pod}")},
         name=f"POD {pod}",
         manufacturer=display_name,
