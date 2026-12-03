@@ -69,8 +69,8 @@ HEADERS_ORIGINE_PORTALE = {
 # access_token da 1 ora, refresh_token da 24 ore non rinnovabili oltre
 # (limite B2C per i client SPA): conviene rifare il login completo quando
 # serve, come Ireti, invece di conservare token. Il ciclo orario è solo un
-# controllo locale: il login si fa dopo l'orario della richiesta e solo se
-# c'è davvero un giorno da chiedere (vedi coordinator.py).
+# controllo locale: a regime il login si fa dopo l'orario della richiesta,
+# se c'è una curva da chiedere o la riverifica serale da fare.
 DEFAULT_UPDATE_INTERVAL_MINUTES = 60
 
 # --- Import automatico curva giornaliera + coda di retry ----------------------
@@ -85,6 +85,7 @@ DEFAULT_UPDATE_INTERVAL_MINUTES = 60
 RITARDO_DATI_GIORNI = 1
 
 CONF_GIORNI_DA_RIPROVARE = "giorni_da_riprovare"
+CONF_ULTIMA_RIVERIFICA = "ultima_riverifica"
 CONF_DATA_INSTALLAZIONE = "data_installazione"
 # Orario "HH:MM" (locale) da cui chiedere il giorno precedente, nelle
 # opzioni della entry - stesso nome e formato di edistribuzione.
@@ -103,6 +104,12 @@ ORARIO_CASUALE_A_MINUTI = 22 * 60
 # il giorno si recupera a mano con contatore_letture.recupera_storico.
 ABBANDONO_CODA_DOPO_GIORNI = 7
 MAX_GIORNI_IN_CODA = 30
+
+# Finestra della riverifica serale: i giorni fino al giorno atteso di cui si
+# confrontano i totali SET con le statistiche locali. Copre con margine i
+# ritardi di pubblicazione osservati (1-3 giorni) senza riscaricare curve
+# vecchie che il distributore non corregge più.
+GIORNI_RIVERIFICA = 30
 
 # Limite di cortesia per recupera_storico: una richiesta per giorno, quindi
 # un anno sono già ~366 chiamate in fila.

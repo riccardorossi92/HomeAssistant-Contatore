@@ -14,9 +14,8 @@ Design (il "perché" in documentation/protocols/set-distribuzione-protocol.md):
     primo ciclo dopo la configurazione chiede subito ieri, per verificare
     login e POD; da lì in poi si chiede solo dopo l'orario.
 
-  - Il login (B2C, 4 richieste) si fa solo nei cicli che hanno davvero un
-    giorno da chiedere: il ciclo gira ogni ora, ma prima dell'orario o con
-    ieri già importato non tocca il portale. Nessun token conservato (refresh_token da 24 ore non
+  - Il login (B2C, 4 richieste) si fa solo quando c'è una curva da chiedere
+    o la riverifica serale da fare. Nessun token conservato (refresh_token da 24 ore non
     rinnovabile, vedi const.py). Credenziali non valide sollevano
     ConfigEntryAuthFailed (HA avvia il reauth).
 
@@ -33,11 +32,17 @@ Design (il "perché" in documentation/protocols/set-distribuzione-protocol.md):
     fatto, valgono come "con impianto" i POD che hanno già una serie di
     immissione importata: altrimenti i sensori resterebbero non
     disponibili fino al ciclo serale.
+
+  - Una volta per sera confronta i totali dei singoli giorni SET con le
+    statistiche locali. Riscarica solo le curve discordanti e le salva
+    solo se complete, non stimate e coerenti con il totale SET.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import date, datetime, time, timedelta
+from math import isfinite
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -51,6 +56,8 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from ...const import DOMAIN
+from ...consumo_periodo import leggi_consumi_giornalieri
+from ...statistics_common import sanitize_statistic_id
 from .api import SetDistribuzioneApiClient, SetDistribuzioneApiError
 from .auth import (
     SetDistribuzioneAuthClient,
@@ -66,8 +73,11 @@ from .const import (
     CONF_ORARIO_RICHIESTA,
     CONF_PASSWORD,
     CONF_PODS,
+    CONF_ULTIMA_RIVERIFICA,
     DEFAULT_UPDATE_INTERVAL_MINUTES,
+    GIORNI_RIVERIFICA,
     GRANDEZZA_IMMISSIONE,
+    GRANDEZZA_PRELIEVO,
     MAX_GIORNI_IN_CODA,
     MAX_GIORNI_RECUPERO_STORICO,
     RITARDO_DATI_GIORNI,
@@ -135,6 +145,7 @@ class SetDistribuzioneCoordinator(DataUpdateCoordinator[dict]):
         # portale arriva solo al primo ciclo con login: si parte dalla serie
         # di immissione già importata, se c'è (vedi _async_impianti_noti).
         self._impianti_da_statistiche_letti = False
+        self._lock_importazione = asyncio.Lock()
         self._assicura_orario_richiesta()
 
     def _assicura_orario_richiesta(self) -> None:
@@ -204,12 +215,13 @@ class SetDistribuzioneCoordinator(DataUpdateCoordinator[dict]):
 
     @staticmethod
     async def _async_scarica_giorno(
-        api: SetDistribuzioneApiClient, rif: dict[str, str], giorno: date, **kwargs
+        api: SetDistribuzioneApiClient, rif: dict[str, str], giorno: date,
+        *, solo_non_stimate: bool = False, **kwargs,
     ) -> dict[datetime, float] | None:
         consumi = await api.async_get_consumi_giorno(
             rif["fiscal_code"], rif["profile"], rif["contract_id"], rif["pod"], giorno, **kwargs
         )
-        return ore_del_giorno(consumi, giorno)
+        return ore_del_giorno(consumi, giorno, solo_non_stimate=solo_non_stimate)
 
     async def _async_impianti_noti(self) -> set[str]:
         """POD con una serie di immissione già importata.
@@ -385,8 +397,8 @@ class SetDistribuzioneCoordinator(DataUpdateCoordinator[dict]):
 
     async def _giorni_da_chiedere(self, pod: str) -> list[date]:
         """Giorni da chiedere in questo ciclo: quelli in coda più il giorno
-        atteso, se non è già nelle statistiche. Lista vuota = niente da
-        fare (e niente login)."""
+        atteso, se non è già nelle statistiche. Una lista vuota non
+        impedisce la riverifica serale."""
         atteso = dt_util.now().date() - timedelta(days=RITARDO_DATI_GIORNI)
         coda = self._leggi_code().get(pod, {})
         giorni = {date.fromisoformat(g) for g in coda if date.fromisoformat(g) < atteso}
@@ -401,6 +413,10 @@ class SetDistribuzioneCoordinator(DataUpdateCoordinator[dict]):
     # ------------------------------------------------------------------
 
     async def _async_update_data(self) -> dict:
+        async with self._lock_importazione:
+            return await self._async_aggiorna_dati()
+
+    async def _async_aggiorna_dati(self) -> dict:
         if not self._impianti_da_statistiche_letti:
             self._impianti_da_statistiche_letti = True
             self._pod_con_impianto = await self._async_impianti_noti()
@@ -408,9 +424,15 @@ class SetDistribuzioneCoordinator(DataUpdateCoordinator[dict]):
             richieste = {pod: await self._giorni_da_chiedere(pod) for pod in self.pods}
         else:
             richieste = {pod: [] for pod in self.pods}
+        adesso = dt_util.now()
+        oggi = adesso.date().isoformat()
+        riverifica = (
+            adesso.time() >= self._orario_richiesta
+            and self.entry.data.get(CONF_ULTIMA_RIVERIFICA) != oggi
+        )
         riferimenti: dict[str, dict[str, str]] = {}
         api = None
-        if any(richieste.values()):
+        if riverifica or any(richieste.values()):
             api = await self._async_login()
             riferimenti = await self._async_riferimenti(api)
             await self._async_aggiorna_impianti(api, riferimenti)
@@ -426,8 +448,8 @@ class SetDistribuzioneCoordinator(DataUpdateCoordinator[dict]):
                 "kwh_ultimo_giorno_immesso": None,
             })
 
+            rif = riferimenti.get(pod)
             if giorni:
-                rif = riferimenti.get(pod)
                 if rif is None:
                     for giorno in giorni:
                         self._accoda_giorno(pod, giorno)
@@ -464,6 +486,14 @@ class SetDistribuzioneCoordinator(DataUpdateCoordinator[dict]):
                         if immissione is not None:
                             _aggiorna_ultimo_giorno(dati_pod, "immesso", *immissione)
 
+            if riverifica and rif is not None:
+                atteso = adesso.date() - timedelta(days=RITARDO_DATI_GIORNI)
+                await self._async_riverifica_serie(api, rif, atteso, dati_pod)
+                if pod in self._pod_con_impianto:
+                    await self._async_riverifica_serie(
+                        api, rif, atteso, dati_pod, immissione=True
+                    )
+
             dati_pod["con_impianto"] = pod in self._pod_con_impianto
             ultima_data_disponibile = await async_get_ultima_data_disponibile(self.hass, pod)
             dati_pod["ultima_data_disponibile"] = (
@@ -471,7 +501,84 @@ class SetDistribuzioneCoordinator(DataUpdateCoordinator[dict]):
             )
             by_pod[pod] = dati_pod
 
+        if riverifica:
+            self.hass.config_entries.async_update_entry(
+                self.entry, data={**self.entry.data, CONF_ULTIMA_RIVERIFICA: oggi}
+            )
         return {"by_pod": by_pod}
+
+    async def _async_riverifica_serie(
+        self, api: SetDistribuzioneApiClient, rif: dict[str, str], atteso: date,
+        dati_pod: dict, *, immissione: bool = False,
+    ) -> None:
+        """Confronta i 30 giorni fino al giorno atteso, estremi inclusi."""
+        pod = rif["pod"]
+        grandezza = GRANDEZZA_IMMISSIONE if immissione else GRANDEZZA_PRELIEVO
+        tipo = "immissione" if immissione else "energia"
+        dal = atteso - timedelta(days=GIORNI_RIVERIFICA - 1)
+        mesi = dict.fromkeys(giorno.replace(day=1) for giorno in _giorni_nel_periodo(dal, atteso))
+        try:
+            locali = await leggi_consumi_giornalieri(self.hass, sanitize_statistic_id(pod, tipo), dal)
+        except Exception:  # noqa: BLE001 - la riverifica non blocca l'import ordinario
+            _LOGGER.warning("Riverifica SET %s: lettura statistiche non riuscita", grandezza, exc_info=True)
+            return
+
+        discordanti: dict[date, float] = {}
+        for mese in mesi:
+            try:
+                totali = await api.async_get_giorni_mese(
+                    rif["fiscal_code"], rif["profile"], rif["contract_id"], pod, mese, grandezza
+                )
+            except SetDistribuzioneApiError:
+                _LOGGER.warning("Riverifica SET %s: totali di %s non disponibili", grandezza, mese)
+                continue
+            for riga in totali:
+                numero = riga.get("day")
+                totale = riga.get("total")
+                if (
+                    type(numero) is not int or not 1 <= numero <= 31
+                    or type(totale) not in (float, int) or not isfinite(totale)
+                    or riga.get("estimated") is not False
+                ):
+                    continue
+                giorno = mese + timedelta(days=numero - 1)
+                if giorno.month == mese.month and dal <= giorno <= atteso and (
+                    giorno not in locali or round(locali[giorno], 3) != round(totale, 3)
+                ):
+                    discordanti[giorno] = totale
+
+        corretti: dict[date, dict[datetime, float]] = {}
+        for giorno in sorted(discordanti, key=lambda g: (locali.get(g, 0) != 0, g)):
+            try:
+                ore = await self._async_scarica_giorno(
+                    api, rif, giorno, grandezza=grandezza, solo_non_stimate=True
+                )
+            except SetDistribuzioneApiError:
+                _LOGGER.warning("Riverifica SET %s: curva del %s non disponibile", grandezza, giorno)
+                continue
+            if ore and round(sum(ore.values()), 3) == round(discordanti[giorno], 3):
+                corretti[giorno] = ore
+            else:
+                _LOGGER.debug("Riverifica SET %s: curva del %s non confermata", grandezza, giorno)
+
+        if not corretti:
+            return
+        ore_corrette: dict[datetime, float] = {}
+        for ore in corretti.values():
+            ore_corrette.update(ore)
+        await async_import_ore(self.hass, pod, ore_corrette, immissione=immissione)
+        if not immissione:
+            self._rimuovi_dalla_coda(pod, sorted(corretti))
+        ultimo = max(corretti)
+        if ultimo >= max(locali, default=ultimo):
+            _aggiorna_ultimo_giorno(
+                dati_pod, "immesso" if immissione else "importato",
+                ultimo, sum(corretti[ultimo].values()),
+            )
+        _LOGGER.info(
+            "Riverifica SET %s, POD %s: aggiornati %s",
+            grandezza, pod, ", ".join(g.isoformat() for g in sorted(corretti)),
+        )
 
     async def _async_salva(
         self, pod: str, ricevuti: dict[date, dict[datetime, float]], richiesti: list[date]
@@ -494,6 +601,13 @@ class SetDistribuzioneCoordinator(DataUpdateCoordinator[dict]):
 
     async def async_recupera_storico(
         self, data_da: date, data_a: date, pod: str | None = None
+    ) -> None:
+        """Esegue il recupero senza sovrapporre le scritture al ciclo automatico."""
+        async with self._lock_importazione:
+            await self._async_recupera_storico(data_da, data_a, pod)
+
+    async def _async_recupera_storico(
+        self, data_da: date, data_a: date, pod: str | None,
     ) -> None:
         """Recupera e importa la curva oraria per [data_da, data_a], per
         tutti i POD della entry o solo per 'pod'. Una richiesta per giorno,

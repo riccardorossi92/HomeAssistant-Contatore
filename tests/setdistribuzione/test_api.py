@@ -172,6 +172,23 @@ class TestConsumiGiorno:
         }
 
     @pytest.mark.asyncio
+    async def test_totali_giornalieri_in_una_richiesta_al_mese(self):
+        giorni = [{"day": 1, "total": 0, "estimated": False}]
+        client, sessione = _client(_Risposta(200, {"data": {"consumptions": giorni}}))
+        risultato = await client.async_get_giorni_mese(
+            "XXXX", "Retail_SET", "1", "IT999E00000001", date(2026, 11, 1), "A2"
+        )
+        assert risultato == giorni
+        assert [r["params"] for r in sessione.richieste] == [{
+            "consumptionRange": "F1_F2_F3",
+            "consumptionType": "A2",
+            "month": 10,
+            "profile": "Retail_SET",
+            "supplyPoint": "IT999E00000001",
+            "year": 2026,
+        }]
+
+    @pytest.mark.asyncio
     async def test_ore_dalla_risposta_reale(self):
         client, _ = _client(_Risposta(200, CONSUMI_GIORNO_12_10_2026))
         ore = await client.async_get_consumi_giorno(

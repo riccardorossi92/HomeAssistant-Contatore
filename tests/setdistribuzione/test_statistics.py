@@ -114,6 +114,7 @@ def test_24_ore_nel_giorno_da_23_senza_segnaposto():
     assert len(ore) == 23
     assert max(ore) == datetime(2026, 3, 29, 21, tzinfo=UTC)
     assert sum(ore.values()) == pytest.approx(2.3)
+    assert st.ore_del_giorno(curva, giorno, solo_non_stimate=True) == ore
 
 
 def test_24_ore_nel_giorno_da_23_senza_segnaposto_valido_scartato():
