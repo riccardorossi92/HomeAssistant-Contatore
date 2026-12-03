@@ -5,6 +5,9 @@
     "file_upload",
     "recorder"
   ],
+  "categories": [
+    "energy.meters_monitoring"
+  ],
   "codeowners": [
     "@riccardorossi92"
   ],
