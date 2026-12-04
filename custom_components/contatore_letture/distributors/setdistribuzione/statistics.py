@@ -126,7 +126,7 @@ def ore_del_giorno(
     ore: dict[datetime, float] = {}
     for indice, elemento in enumerate(ordinati):
         kwh = _kwh_ora(elemento)
-        if kwh is None or not isfinite(kwh):
+        if kwh is None or (solo_non_stimate and not isfinite(kwh)):
             _LOGGER.warning(
                 "Consumi SET Distribuzione del %s: ora %r senza valore leggibile - "
                 "giorno non importato",

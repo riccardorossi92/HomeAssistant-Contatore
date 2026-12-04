@@ -177,19 +177,17 @@ class TestCicloAutomatico:
             CONF_GIORNI_DA_RIPROVARE
         ]
 
-    async def test_nessun_login_se_ieri_e_gia_importato_e_riverificato(
+    async def test_nessun_login_se_ieri_e_gia_importato(
         self, hass, coordinator, statistiche, monkeypatch
     ):
         statistiche["ultima"] = date(2026, 10, 12)
-        hass.config_entries.async_update_entry(coordinator.entry, data={
-            **coordinator.entry.data, CONF_ULTIMA_RIVERIFICA: "2026-10-13",
-        })
         login = AsyncMock()
         monkeypatch.setattr(coordinator, "_async_login", login)
 
         dati = await coordinator._async_update_data()
 
         login.assert_not_called()
+        assert CONF_ULTIMA_RIVERIFICA not in coordinator.entry.data
         assert dati["by_pod"][POD]["ultima_data_disponibile"] == "2026-10-12"
 
     async def test_giorno_non_pubblicato_va_in_coda_e_viene_riprovato(
@@ -352,6 +350,21 @@ class TestImmissione:
 
 @freeze_time("2026-11-03 20:00:00")
 class TestRiverifica:
+    async def test_timeout_riverifica_non_invalida_import_ordinario(
+        self, coordinator, statistiche, monkeypatch, caplog
+    ):
+        api = _api_finta(mesi_a2=MESI_CON_IMPIANTO)
+        api.async_get_giorni_mese.side_effect = TimeoutError
+        monkeypatch.setattr(coordinator, "_async_login", AsyncMock(return_value=api))
+
+        await coordinator.async_refresh()
+
+        assert coordinator.last_update_success
+        assert len(statistiche["importate"]) == len(statistiche["immesse"]) == 1
+        assert coordinator.data["by_pod"][POD]["ultimo_giorno_importato"] == "2026-11-02"
+        assert "Riverifica SET A1: totali" in caplog.text
+        assert "Riverifica SET A2: totali" in caplog.text
+
     async def test_cambio_mese_rilegge_solo_curve_discordanti(
         self, hass, coordinator, statistiche, monkeypatch
     ):
@@ -361,7 +374,7 @@ class TestRiverifica:
         giorno_uguale = date(2026, 10, 31)
         giorno_rettificato_a_zero = date(2026, 11, 1)
         atteso = date(2026, 11, 2)
-        statistiche["ultima"] = atteso
+        statistiche["ultima"] = date(2026, 11, 1)
         locali = {
             giorno_zero: 0, giorno_stimato: 0, giorno_incoerente: 0,
             giorno_uguale: 3, giorno_rettificato_a_zero: 2, atteso: 4,
@@ -402,24 +415,46 @@ class TestRiverifica:
         dati = await coordinator._async_update_data()
 
         assert _giorni_chiesti(api) == [
-            giorno_zero, giorno_stimato, giorno_incoerente, giorno_rettificato_a_zero,
+            atteso, giorno_zero, giorno_stimato, giorno_incoerente, giorno_rettificato_a_zero,
         ]
-        assert _giorni_chiesti(api, "A2") == [atteso]
+        assert _giorni_chiesti(api, "A2") == [atteso, atteso]
         assert [c.args[-2:] for c in api.async_get_giorni_mese.call_args_list] == [
             (date(2026, 10, 1), "A1"), (date(2026, 11, 1), "A1"),
             (date(2026, 10, 1), "A2"), (date(2026, 11, 1), "A2"),
         ]
-        assert len(statistiche["importate"]) == 1
-        assert len(statistiche["importate"][0]) == 48
-        assert sum(statistiche["importate"][0].values()) == 1
-        assert sum(statistiche["immesse"][0].values()) == 0.5
-        assert dati["by_pod"][POD]["ultimo_giorno_importato"] is None
+        assert len(statistiche["importate"]) == 2
+        assert len(statistiche["importate"][1]) == 48
+        assert sum(statistiche["importate"][1].values()) == 1
+        assert sum(statistiche["immesse"][1].values()) == 0.5
+        assert dati["by_pod"][POD]["ultimo_giorno_importato"] == atteso.isoformat()
         assert dati["by_pod"][POD]["ultimo_giorno_immesso"] == atteso.isoformat()
+        assert coordinator.entry.data[CONF_ULTIMA_RIVERIFICA] == "2026-11-03"
 
+        statistiche["ultima"] = atteso
         riavviato = create_coordinator(hass, coordinator.entry)
         monkeypatch.setattr(riavviato, "_async_login", login)
         await riavviato._async_update_data()
         login.assert_awaited_once()
+
+    async def test_prima_configurazione_non_scarica_giorni_precedenti(
+        self, hass, statistiche, monkeypatch
+    ):
+        await hass.config.async_set_time_zone("Europe/Rome")
+        coordinator = create_coordinator(
+            hass, _entry(hass, options={CONF_ORARIO_RICHIESTA: "19:00"})
+        )
+        atteso = date(2026, 11, 2)
+        api = _api_finta()
+        api.async_get_giorni_mese.return_value = [{"day": 1, "total": 5, "estimated": False}]
+        monkeypatch.setattr(coordinator, "_async_login", AsyncMock(return_value=api))
+
+        await coordinator._async_update_data()
+
+        assert coordinator.entry.data[CONF_DATA_INSTALLAZIONE] == "2026-11-03"
+        assert _giorni_chiesti(api) == [atteso]
+        assert [c.args[-2:] for c in api.async_get_giorni_mese.call_args_list] == [
+            (date(2026, 11, 1), "A1"),
+        ]
 
 
 class TestOrarioRichiesta:

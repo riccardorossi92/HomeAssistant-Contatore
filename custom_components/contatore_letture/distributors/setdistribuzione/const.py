@@ -70,7 +70,7 @@ HEADERS_ORIGINE_PORTALE = {
 # (limite B2C per i client SPA): conviene rifare il login completo quando
 # serve, come Ireti, invece di conservare token. Il ciclo orario è solo un
 # controllo locale: a regime il login si fa dopo l'orario della richiesta,
-# se c'è una curva da chiedere o la riverifica serale da fare.
+# solo se c'è una curva da chiedere; la riverifica riusa quel login.
 DEFAULT_UPDATE_INTERVAL_MINUTES = 60
 
 # --- Import automatico curva giornaliera + coda di retry ----------------------

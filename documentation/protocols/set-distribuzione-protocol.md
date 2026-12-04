@@ -160,8 +160,8 @@ livelli di dettaglio:
 | Parametri | `data.consumptions[]` | Note |
 |---|---|---|
 | solo `year` | un elemento per mese: `month`, `total` (kWh), `estimated` | `data.total` = somma dell'anno |
-| `year` + `month` | un elemento per giorno: `day`, `total`, `average` | in più `data.powerPeak`, es. `"sabato 3 ore 19: 2,472 kW"` |
-| `year` + `month` + `day` | un elemento per ora: `hour` (0-23), `quarters` (4 valori), `total`, `average` | **usato dall'integrazione** |
+| `year` + `month` | un elemento per giorno: `day`, `total`, `average`, `estimated` | usato per la riverifica; in più `data.powerPeak` |
+| `year` + `month` + `day` | un elemento per ora: `hour` (0-23), `quarters` (4 valori), `total`, `average`, `estimated` | usato per import e rettifiche |
 
 > [!IMPORTANT]
 > **`month` nella richiesta parte da 0**: `month=9` restituisce ottobre.
@@ -195,7 +195,8 @@ fatturazione: c'è il dettaglio a 15 minuti e il flag `estimated` per ora.
 - **Una richiesta per giorno**: solo il livello con `day` ha l'ora, quindi
   ogni giorno da importare costa una chiamata. Le statistiche si scrivono
   a blocchi (un ciclo, o 31 giorni di `recupera_storico`), non una volta
-  per giorno: ogni scrittura rilegge e riscrive l'intera serie.
+   per giorno: ogni scrittura rilegge la serie e, se coerente, la riscrive
+   a partire dalla prima ora aggiornata.
 - **Coda per-POD** dei giorni da riprovare, come E-Distribuzione e Ireti:
   ogni ciclo chiede ieri (se non è già nelle statistiche) più i giorni in
   coda; un giorno vuoto o incompleto entra in coda e viene abbandonato
@@ -207,12 +208,24 @@ fatturazione: c'è il dettaglio a 15 minuti e il flag `estimated` per ora.
   subito ieri per verificare login e POD; poi si chiede solo dopo
   l'orario. Il giorno precedente era completo alle 22:23 nella cattura,
   prima non è verificato: se manca, il ciclo orario lo richiede.
-- **Ciclo orario, login solo se serve**: prima dell'orario, o con ieri già
-  nelle statistiche, il ciclo non contatta il portale.
+- **Ciclo orario, login solo se serve**: dopo il primo avvio, prima
+  dell'orario o con ieri già nelle statistiche e nessun giorno in coda, il
+  ciclo non contatta il portale.
+- **Riverifica**: al primo ciclo serale con login si leggono i totali
+  giornalieri, una richiesta per mese, POD e grandezza (A1 e, se presente,
+  A2). Si confrontano fino a 30 giorni, fino a ieri incluso, senza risalire
+  oltre il giorno precedente alla configurazione. Il campo booleano
+  `estimated` è presente nei totali giornalieri reali di entrambe le
+  grandezze. Solo un totale con `estimated: false`, mancante o discordante
+  al millesimo di kWh rispetto alle statistiche locali, fa riscaricare la
+  curva. Si salva solo una curva completa, non stimata e coerente con quel
+  totale; il segnaposto del cambio d'ora è escluso dal controllo. Una
+  rettifica che non cambia il totale giornaliero non viene rilevata. Se la
+  sola riverifica incontra un errore, l'import ordinario resta valido.
 - **`recupera_storico`**: limite di cortesia di 366 giorni per azione
   (una chiamata al giorno).
 - **Immissione (A2)**, come E-Distribuzione: solo sui POD con impianto,
-  per gli stessi giorni del prelievo e senza coda propria (un errore è
+  nell'import ordinario per gli stessi giorni del prelievo, senza coda propria (un errore è
   solo un avviso). Le forniture non hanno un campo "impianto": lo si
   ricava, una volta al giorno, dal livello annuale di `A2`. Su un POD con
   impianto entrato in esercizio ad aprile 2026 i mesi precedenti (e tutto
@@ -236,8 +249,10 @@ storico (`recupera_storico`) è stato importato senza problemi.
 
 1. **Risposta per un giorno non ancora pubblicato** (lista vuota o 404):
    mai vista, entrambe trattate come "non ancora disponibile".
-2. **Valori `estimated`**: importati come gli altri; non sappiamo se il
-   portale li corregge in seguito né quando.
+2. **Valori `estimated`**: nell'import ordinario vengono salvati come gli
+   altri. Su dati reali di novembre 2026 il portale ha poi pubblicato
+   valori non stimati al posto di zeri provvisori per A1 e A2. Non è noto
+   entro quanto tempo vengano pubblicate tutte le rettifiche.
 
 ## Verifica da terminale
 
