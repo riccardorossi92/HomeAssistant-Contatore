@@ -156,6 +156,21 @@ class TestBuildSslContext:
         assert ctx.verify_mode == ssl.CERT_REQUIRED
         assert ctx.check_hostname is True
 
+    @pytest.mark.parametrize(
+        "nome",
+        [
+            "DigiCert Global G2 TLS RSA SHA256 2020 CA1",
+            # Quello in uso dal 27/11/2026 (issue #38)
+            "DigiCert G5 TLS RSA4096 SHA384 2021 CA1",
+        ],
+    )
+    def test_carica_l_intermedio(self, nome):
+        soggetti = [
+            dict(campo[0] for campo in cert["subject"])
+            for cert in auth.build_ssl_context().get_ca_certs()
+        ]
+        assert nome in [s.get("commonName") for s in soggetti]
+
 
 # ---------------------------------------------------------------------------
 # Costanti/dataclass

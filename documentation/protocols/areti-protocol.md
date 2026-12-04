@@ -66,6 +66,19 @@ userà `aiohttp` (come `edistribuzione/`), lo stesso problema può
 presentarsi in un ambiente Home Assistant minimale (es. container Docker
 senza cache di intermedi) — va portato lì lo stesso fix.
 
+**L'intermedio può cambiare** (issue #38): il certificato del sito è stato
+riemesso il 27/11/2026 sotto `DigiCert G5 TLS RSA4096 SHA384 2021 CA1`
+(radice `DigiCert TLS RSA4096 Root G5`), e il server continua a mandare
+solo il proprio certificato, su tutti e 3 gli IP (verificato il
+04/12/2026). `distributors/areti/auth.py` include entrambi gli intermedi.
+Se ricompare `unable to get local issuer certificate`, il primo controllo è
+quale intermedio indica il certificato attuale:
+
+```bash
+echo | openssl s_client -connect areariservataclienti.areti.it:443 \
+  -servername areariservataclienti.areti.it 2>/dev/null | openssl x509 -noout -issuer
+```
+
 ## Login — verificato (04/09/2026), nessun OTP
 
 Non è il login standard "Salesforce Community" (`POST .../s/login`):
