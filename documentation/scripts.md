@@ -103,6 +103,41 @@ contiene estratti di risposte del portale: controllalo prima di
 condividerlo. Richiede `requests` e, come lo script di login, credenziali
 reali digitate a mano.
 
+## `scripts/controlla_catena_areti.py`
+
+Controlla che il portale **Areti** si verifichi con gli intermedi TLS
+incorporati nell'integrazione. Il server manda solo il proprio certificato,
+quindi quando Areti lo rinnova sotto un intermedio diverso le letture si
+fermano finché non esce una versione nuova (issue #38): vedi "Gotcha TLS" in
+[`areti-protocol.md`](protocols/areti-protocol.md).
+
+Usa gli stessi moduli dell'integrazione (`build_ssl_context` e il recupero
+verificato di `certificati.py`), caricati senza Home Assistant. Non serve
+nessun account: è solo una connessione TLS al portale.
+
+```bash
+pip install aiohttp cryptography certifi
+python3 scripts/controlla_catena_areti.py
+```
+
+Scrive un rapporto in Markdown e esce con:
+
+- **0**: il portale si verifica con gli intermedi incorporati;
+- **3**: manca un intermedio. Il rapporto dice se il recupero automatico
+  riesce, quale intermedio includere (nome, impronta SHA-256 e PEM) e se le
+  letture sono ferme;
+- **2**: un altro problema (rete, portale non raggiungibile, certificato
+  scaduto o per un altro nome), che non dipende dalla catena;
+- **1**: errore dello script stesso (un'eccezione non gestita, per esempio
+  dipendenze mancanti): è il codice di Python, e non apre nessuna issue.
+
+Lo lancia ogni giorno il workflow
+[`areti-certificato.yml`](../.github/workflows/areti-certificato.yml): con
+esito 3 apre una issue con l'etichetta `areti-certificato` (una sola alla
+volta) e, quando l'esito torna 0, la chiude da sola. Il risultato vale solo da
+un ambiente senza intercettazione del TLS: dietro un antivirus con scansione
+HTTPS o un proxy lo script vede il loro certificato e non quello di Areti.
+
 ## `scripts/verify_setdistribuzione_login.py`
 
 Testa da terminale il login **SET Distribuzione** (Azure AD B2C), l'elenco
