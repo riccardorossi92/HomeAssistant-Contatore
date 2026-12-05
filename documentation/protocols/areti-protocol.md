@@ -79,6 +79,34 @@ echo | openssl s_client -connect areariservataclienti.areti.it:443 \
   -servername areariservataclienti.areti.it 2>/dev/null | openssl x509 -noout -issuer
 ```
 
+**Recupero automatico e verificato dell'intermedio**
+(`distributors/areti/certificati.py`). Se il login fallisce con
+`unable to get local issuer certificate` (codici OpenSSL 20 e 21), prima di
+arrendersi l'integrazione fa quello che fanno i browser:
+
+1. legge il certificato presentato dal portale, senza verificarlo e senza
+   inviare nulla, e ne ricava l'indirizzo "CA Issuers";
+2. scarica l'intermedio **solo** da `HOST_INTERMEDI_AMMESSI`
+   (`cacerts.digicert.com`), senza seguire redirect, con timeout di 10 s e
+   limite di 16 KiB: l'indirizzo arriva da un certificato non ancora
+   verificato;
+3. verifica la catena foglia + intermedio fino a una radice di `certifi`
+   (la stessa fonte con cui Home Assistant costruisce i propri contesti
+   SSL), per il nome del portale e come certificato server, con
+   `cryptography.x509.verification` (dalla 42; Home Assistant 2025.4 ha la
+   44.0.1);
+4. solo se la verifica riesce lo aggiunge al contesto SSL della sessione e
+   riprova il login una volta, e lo ricorda finché Home Assistant non si
+   riavvia. Nel log compare un `WARNING` con nome e impronta SHA-256: va
+   incluso nella versione successiva.
+
+La verifica prima dell'uso non è un dettaglio: da Python 3.13
+`create_default_context()` attiva `VERIFY_X509_PARTIAL_CHAIN`, quindi
+qualunque certificato passato a `load_verify_locations` diventa un'ancora di
+fiducia. `get_ca_certs()` non va bene come fonte delle radici: non elenca
+quelle caricate da `capath`. Un cambio di CA (intermedio non scaricabile da
+un host ammesso) richiede ancora una nuova versione.
+
 ## Login — verificato (04/09/2026), nessun OTP
 
 Non è il login standard "Salesforce Community" (`POST .../s/login`):

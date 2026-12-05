@@ -50,6 +50,11 @@ from urllib.parse import quote, urlsplit
 
 import aiohttp
 
+from .certificati import (
+    async_recupera_intermedio,
+    e_intermedio_mancante,
+    intermedi_recuperati,
+)
 from .const import (
     BASE_URL,
     HOME_URL,
@@ -177,6 +182,9 @@ def build_ssl_context() -> ssl.SSLContext:
     ctx.load_verify_locations(
         cadata=_DIGICERT_G2_TLS_RSA_SHA256_2020_CA1
         + _DIGICERT_G5_TLS_RSA4096_SHA384_2021_CA1
+        # Intermedi recuperati e verificati in questa esecuzione (vedi
+        # certificati.py): una sessione nuova non deve riscaricarli.
+        + intermedi_recuperati()
     )
     return ctx
 
@@ -184,6 +192,13 @@ def build_ssl_context() -> ssl.SSLContext:
 # Listener di arresto registrato per ogni sessione, per poterlo rimuovere
 # quando la sessione viene chiusa prima dello spegnimento di Home Assistant.
 _LISTENER_ARRESTO: weakref.WeakKeyDictionary[aiohttp.ClientSession, Callable[[], None]] = (
+    weakref.WeakKeyDictionary()
+)
+
+
+# Contesto SSL di ogni sessione creata qui: serve a estenderlo se il login
+# scopre che manca un intermedio (vedi AretiAuthClient.async_login).
+_CONTESTI_SSL: weakref.WeakKeyDictionary[aiohttp.ClientSession, ssl.SSLContext] = (
     weakref.WeakKeyDictionary()
 )
 
@@ -205,6 +220,7 @@ async def async_create_session(hass: Any) -> aiohttp.ClientSession:
     """
     ssl_context = await hass.async_add_executor_job(build_ssl_context)
     session = aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=ssl_context))
+    _CONTESTI_SSL[session] = ssl_context
 
     async def _chiudi_alla_chiusura_di_hass(_event: Any) -> None:
         _LISTENER_ARRESTO.pop(session, None)
@@ -343,7 +359,26 @@ class AretiAuthClient:
         self._session = session
 
     async def async_login(self, email: str, password: str) -> AretiAuraContext:
-        """Esegue l'intera catena di login e ritorna il contesto Aura."""
+        """Esegue l'intera catena di login e ritorna il contesto Aura.
+
+        Se la connessione fallisce perche' manca l'intermedio TLS del portale
+        (certificato rinnovato sotto un intermedio che il server non invia),
+        prova a recuperarlo in modo verificato (vedi certificati.py) e
+        riprova UNA volta. L'errore arriva alla prima richiesta, prima di
+        inviare qualunque cosa, quindi ripetere il login e' sicuro."""
+        try:
+            return await self._async_login(email, password)
+        except aiohttp.ClientConnectorCertificateError as err:
+            contesto = _CONTESTI_SSL.get(self._session)
+            if (
+                contesto is None
+                or not e_intermedio_mancante(err)
+                or not await async_recupera_intermedio(contesto)
+            ):
+                raise
+        return await self._async_login(email, password)
+
+    async def _async_login(self, email: str, password: str) -> AretiAuraContext:
         headers = {"User-Agent": _USER_AGENT}
 
         async with self._session.get(LOGIN_URL, headers=headers) as resp:
