@@ -1,0 +1,72 @@
+name: Areti certificato
+
+# Il server di Areti manda solo il proprio certificato, senza l'intermedio
+# (vedi scripts/controlla_catena_areti.py). Ogni giorno si controlla che il
+# portale si verifichi ancora con gli intermedi incorporati nell'integrazione:
+# se non e' cosi' si apre una issue, prima che se ne accorgano gli utenti.
+
+on:
+  schedule:
+    - cron: "23 6 * * *"   # ogni giorno alle 06:23 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  controlla:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+
+      - name: Install deps
+        run: pip install aiohttp cryptography certifi
+
+      - name: Controlla la catena TLS del portale
+        id: controllo
+        # La shell di default degli step e' "bash -e": senza set +e lo step
+        # si fermerebbe all'uscita 1 dello script prima di scrivere esito.
+        run: |
+          set +e
+          python3 scripts/controlla_catena_areti.py > rapporto.md
+          echo "esito=$?" >> "$GITHUB_OUTPUT"
+          cat rapporto.md
+
+      - name: Apri la issue se manca un intermedio
+        if: steps.controllo.outputs.esito == '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh label create areti-certificato \
+            --description "Catena TLS del portale Areti" --color BFD4F2 || true
+          aperta=$(gh issue list --label areti-certificato --state open \
+            --json number --jq '.[0].number')
+          if [ -n "$aperta" ]; then
+            echo "Issue #$aperta gia' aperta, non ne apro un'altra."
+          else
+            gh issue create --label areti-certificato \
+              --title "Areti: il certificato del portale non si verifica piu' con gli intermedi incorporati" \
+              --body-file rapporto.md
+          fi
+
+      - name: Chiudi la issue se la catena torna a posto
+        if: steps.controllo.outputs.esito == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for n in $(gh issue list --label areti-certificato --state open \
+              --json number --jq '.[].number'); do
+            gh issue close "$n" --reason completed \
+              --comment "Il controllo giornaliero ha di nuovo esito positivo: il portale si verifica con gli intermedi incorporati."
+          done
+
+      - name: Segnala il fallimento
+        if: steps.controllo.outputs.esito != '0'
+        run: |
+          echo "Il controllo ha dato esito ${{ steps.controllo.outputs.esito }}: vedi il rapporto sopra."
+          exit 1
