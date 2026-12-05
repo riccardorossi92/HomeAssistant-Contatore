@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import ssl
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, Mock
 
@@ -521,6 +522,31 @@ async def portale_tls(portale_tls_ctx, socket_enabled):
     await runner.cleanup()
 
 
+@contextmanager
+def _ignora_reset_del_server():
+    """Il primo handshake lo interrompe il client di proposito (manca
+    l'intermedio): il server di prova lo vede come ConnectionResetError e
+    asyncio, su alcune versioni di Python, lo registra come errore del ciclo
+    eventi, che il controllo di pulizia di Home Assistant farebbe fallire.
+    Si ignora solo quello, e solo dentro il blocco."""
+    ciclo = asyncio.get_running_loop()
+    originale = ciclo.get_exception_handler()
+
+    def gestore(ciclo_, contesto):
+        if isinstance(contesto.get("exception"), ConnectionResetError):
+            return
+        if originale is not None:
+            originale(ciclo_, contesto)
+        else:
+            ciclo_.default_exception_handler(contesto)
+
+    ciclo.set_exception_handler(gestore)
+    try:
+        yield
+    finally:
+        ciclo.set_exception_handler(originale)
+
+
 async def test_handshake_reale_senza_intermedio_poi_con_l_intermedio(portale_tls):
     """Come il test in memoria, ma con aiohttp: l'errore e' quello che il
     login riconosce, e dopo aver aggiunto l'intermedio al contesto di una
@@ -528,17 +554,21 @@ async def test_handshake_reale_senza_intermedio_poi_con_l_intermedio(portale_tls
     pki, url = portale_tls
     contesto = ssl.create_default_context(cadata=pki.radice_pem)
     sessione = aiohttp.ClientSession(connector=aiohttp.TCPConnector(ssl=contesto))
-    try:
-        with pytest.raises(aiohttp.ClientConnectorCertificateError) as errore:
-            await sessione.get(url)
-        assert certificati.e_intermedio_mancante(errore.value) is True
+    with _ignora_reset_del_server():
+        try:
+            with pytest.raises(aiohttp.ClientConnectorCertificateError) as errore:
+                await sessione.get(url)
+            assert certificati.e_intermedio_mancante(errore.value) is True
 
-        contesto.load_verify_locations(cadata=pki.intermedio_pem)
+            contesto.load_verify_locations(cadata=pki.intermedio_pem)
 
-        async with sessione.get(url) as risposta:
-            assert await risposta.text() == "ok"
-    finally:
-        await sessione.close()
+            async with sessione.get(url) as risposta:
+                assert await risposta.text() == "ok"
+        finally:
+            await sessione.close()
+        # Lascia al server il tempo di registrare l'handshake interrotto, ancora
+        # dentro il blocco che lo ignora.
+        await asyncio.sleep(0.2)
 
 
 # --- login ----------------------------------------------------------------------------------
