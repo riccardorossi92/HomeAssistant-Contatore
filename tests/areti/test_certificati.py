@@ -333,7 +333,8 @@ async def test_recupero_riuscito_estende_il_contesto(rete_finta, caplog):
     ]
     assert certificati.intermedi_recuperati() == pki.intermedio_pem
     assert "Intermedio di prova" in caplog.text
-    assert "cacerts.digicert.com" in caplog.text
+    # Confronto esatto sul campo del log, non una ricerca nel testo (CodeQL)
+    assert caplog.records[-1].args[0] == "cacerts.digicert.com"
     assert "Segnalalo" in caplog.text
 
 
