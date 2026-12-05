@@ -37,6 +37,7 @@ from custom_components.contatore_letture.distributors.setdistribuzione.const imp
     CONF_ORARIO_RICHIESTA,
     CONF_PASSWORD,
     CONF_PODS,
+    CONF_ULTIMA_RIVERIFICA,
     orario_casuale,
 )
 
@@ -111,6 +112,7 @@ def statistiche(monkeypatch):
     monkeypatch.setattr(modulo, "async_get_ultima_data_disponibile", _ultima)
     monkeypatch.setattr(modulo, "async_esiste_immissione", _esiste_immissione)
     monkeypatch.setattr(modulo, "async_import_ore", _importa)
+    monkeypatch.setattr(modulo, "leggi_consumi_giornalieri", AsyncMock(return_value={}))
     return stato
 
 
@@ -138,6 +140,7 @@ def _api_finta(consumi=None, errore_il: date | None = None, mesi_a2=None, errore
     api.async_get_mesi_anno = AsyncMock(
         return_value=MESI_SENZA_IMPIANTO if mesi_a2 is None else mesi_a2
     )
+    api.async_get_giorni_mese = AsyncMock(return_value=[])
     return api
 
 
@@ -174,10 +177,13 @@ class TestCicloAutomatico:
             CONF_GIORNI_DA_RIPROVARE
         ]
 
-    async def test_nessun_login_se_ieri_e_gia_importato(
+    async def test_nessun_login_se_ieri_e_gia_importato_e_riverificato(
         self, hass, coordinator, statistiche, monkeypatch
     ):
         statistiche["ultima"] = date(2026, 10, 12)
+        hass.config_entries.async_update_entry(coordinator.entry, data={
+            **coordinator.entry.data, CONF_ULTIMA_RIVERIFICA: "2026-10-13",
+        })
         login = AsyncMock()
         monkeypatch.setattr(coordinator, "_async_login", login)
 
@@ -266,6 +272,7 @@ class TestImmissione:
         assert dati["by_pod"][POD]["ultimo_giorno_immesso"] == "2026-10-12"
         assert dati["by_pod"][POD]["kwh_ultimo_giorno_immesso"] == pytest.approx(7.858, abs=1e-3)
 
+    @freeze_time("2026-10-13 15:00:00")
     async def test_riavvio_riprende_impianto_dalla_serie_esistente(
         self, hass, coordinator, statistiche, monkeypatch
     ):
@@ -282,6 +289,7 @@ class TestImmissione:
         login.assert_not_called()
         assert dati["by_pod"][POD]["con_impianto"] is True
 
+    @freeze_time("2026-10-13 15:00:00")
     async def test_riavvio_senza_serie_immissione_nessun_impianto(
         self, hass, coordinator, statistiche, monkeypatch
     ):
@@ -340,6 +348,78 @@ class TestImmissione:
         assert [len(ore) // 24 for ore in statistiche["immesse"]] == [31, 30]
         assert coordinator.data["by_pod"][POD]["con_impianto"] is True
         assert coordinator.data["by_pod"][POD]["ultimo_giorno_immesso"] == "2026-09-30"
+
+
+@freeze_time("2026-11-03 20:00:00")
+class TestRiverifica:
+    async def test_cambio_mese_rilegge_solo_curve_discordanti(
+        self, hass, coordinator, statistiche, monkeypatch
+    ):
+        giorno_zero = date(2026, 10, 4)
+        giorno_stimato = date(2026, 10, 29)
+        giorno_incoerente = date(2026, 10, 30)
+        giorno_uguale = date(2026, 10, 31)
+        giorno_rettificato_a_zero = date(2026, 11, 1)
+        atteso = date(2026, 11, 2)
+        statistiche["ultima"] = atteso
+        locali = {
+            giorno_zero: 0, giorno_stimato: 0, giorno_incoerente: 0,
+            giorno_uguale: 3, giorno_rettificato_a_zero: 2, atteso: 4,
+        }
+
+        def riga(giorno, totale, *, stimato=False):
+            return {"day": giorno.day, "total": totale, "estimated": stimato}
+
+        async def totali(*args):
+            mese, grandezza = args[-2:]
+            if grandezza == "A2":
+                return [riga(atteso, 0.5)] if mese.month == 11 else []
+            if mese.month == 10:
+                return [
+                    riga(date(2026, 10, 3), 1),
+                    riga(giorno_zero, 1), riga(giorno_stimato, 1),
+                    riga(giorno_incoerente, 5), riga(giorno_uguale, 3),
+                ]
+            return [riga(giorno_rettificato_a_zero, 0), riga(atteso, 4),
+                    riga(date(2026, 11, 3), 99)]
+
+        async def curva(*args, grandezza="A1"):
+            giorno = args[-1]
+            valore = 0.5 if grandezza == "A2" else int(giorno != giorno_rettificato_a_zero)
+            return [
+                {**ora, "total": valore if i == 0 else 0,
+                 "estimated": i == 0 and giorno == giorno_stimato}
+                for i, ora in enumerate(_ore_del(giorno))
+            ]
+
+        api = _api_finta(mesi_a2=MESI_CON_IMPIANTO)
+        api.async_get_giorni_mese.side_effect = totali
+        api.async_get_consumi_giorno.side_effect = curva
+        login = AsyncMock(return_value=api)
+        monkeypatch.setattr(coordinator, "_async_login", login)
+        modulo.leggi_consumi_giornalieri.side_effect = [locali, {}]
+
+        dati = await coordinator._async_update_data()
+
+        assert _giorni_chiesti(api) == [
+            giorno_zero, giorno_stimato, giorno_incoerente, giorno_rettificato_a_zero,
+        ]
+        assert _giorni_chiesti(api, "A2") == [atteso]
+        assert [c.args[-2:] for c in api.async_get_giorni_mese.call_args_list] == [
+            (date(2026, 10, 1), "A1"), (date(2026, 11, 1), "A1"),
+            (date(2026, 10, 1), "A2"), (date(2026, 11, 1), "A2"),
+        ]
+        assert len(statistiche["importate"]) == 1
+        assert len(statistiche["importate"][0]) == 48
+        assert sum(statistiche["importate"][0].values()) == 1
+        assert sum(statistiche["immesse"][0].values()) == 0.5
+        assert dati["by_pod"][POD]["ultimo_giorno_importato"] is None
+        assert dati["by_pod"][POD]["ultimo_giorno_immesso"] == atteso.isoformat()
+
+        riavviato = create_coordinator(hass, coordinator.entry)
+        monkeypatch.setattr(riavviato, "_async_login", login)
+        await riavviato._async_update_data()
+        login.assert_awaited_once()
 
 
 class TestOrarioRichiesta:

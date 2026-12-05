@@ -155,6 +155,23 @@ class SetDistribuzioneApiClient:
             },
         )
 
+    async def async_get_giorni_mese(
+        self, fiscal_code: str, profilo: str, contract_id: str, pod: str, mese: date,
+        grandezza: str,
+    ) -> list[dict[str, Any]]:
+        """Una richiesta per i totali giornalieri del mese, senza la curva oraria."""
+        return await self._async_consumi(
+            fiscal_code, contract_id,
+            {
+                "consumptionRange": "F1_F2_F3",
+                "consumptionType": grandezza,
+                "month": mese.month - 1,
+                "profile": profilo,
+                "supplyPoint": pod,
+                "year": mese.year,
+            },
+        )
+
     async def _async_consumi(
         self, fiscal_code: str, contract_id: str, params: dict[str, Any]
     ) -> list[dict[str, Any]]:
