@@ -123,15 +123,17 @@ python3 scripts/controlla_catena_areti.py
 Scrive un rapporto in Markdown e esce con:
 
 - **0**: il portale si verifica con gli intermedi incorporati;
-- **1**: manca un intermedio. Il rapporto dice se il recupero automatico
+- **3**: manca un intermedio. Il rapporto dice se il recupero automatico
   riesce, quale intermedio includere (nome, impronta SHA-256 e PEM) e se le
   letture sono ferme;
 - **2**: un altro problema (rete, portale non raggiungibile, certificato
-  scaduto o per un altro nome), che non dipende dalla catena.
+  scaduto o per un altro nome), che non dipende dalla catena;
+- **1**: errore dello script stesso (un'eccezione non gestita, per esempio
+  dipendenze mancanti): è il codice di Python, e non apre nessuna issue.
 
 Lo lancia ogni giorno il workflow
 [`areti-certificato.yml`](../.github/workflows/areti-certificato.yml): con
-esito 1 apre una issue con l'etichetta `areti-certificato` (una sola alla
+esito 3 apre una issue con l'etichetta `areti-certificato` (una sola alla
 volta) e, quando l'esito torna 0, la chiude da sola. Il risultato vale solo da
 un ambiente senza intercettazione del TLS: dietro un antivirus con scansione
 HTTPS o un proxy lo script vede il loro certificato e non quello di Areti.

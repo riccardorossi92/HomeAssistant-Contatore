@@ -16,11 +16,15 @@ stdout un rapporto in Markdown (e' il testo della issue che apre il
 workflow). Codici di uscita:
 
     0  il portale si verifica con gli intermedi incorporati
-    1  manca un intermedio (unable to get local issuer certificate): serve
+    3  manca un intermedio (unable to get local issuer certificate): serve
        una nuova versione; il rapporto dice anche se il recupero automatico
        riesce e quale intermedio includere
     2  un altro problema (rete, portale non raggiungibile, certificato
        scaduto o per un altro nome...): non e' la catena, e non apre issue
+
+L'1 non e' usato di proposito: e' l'uscita di Python per un'eccezione non
+gestita (dipendenze mancanti, errore dello script) e non deve essere scambiato
+per un intermedio mancante.
 
 Dietro un antivirus o un proxy che intercetta il TLS il controllo vede il
 loro certificato e non quello di Areti: il risultato vale solo da un
@@ -47,8 +51,9 @@ ARETI_DIR = (
 TIMEOUT_SECONDI = 20
 
 ESITO_OK = 0
-ESITO_INTERMEDIO_MANCANTE = 1
 ESITO_ALTRO_PROBLEMA = 2
+# Non 1: e' l'uscita di Python per un'eccezione non gestita.
+ESITO_INTERMEDIO_MANCANTE = 3
 
 
 def carica_moduli():

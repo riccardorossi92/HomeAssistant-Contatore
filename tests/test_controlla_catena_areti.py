@@ -143,6 +143,15 @@ async def test_altri_problemi_escono_con_due_e_non_aprono_nulla(script, monkeypa
     recupero.assert_not_called()  # non e' un intermedio mancante
 
 
+def test_gli_esiti_non_coincidono_con_l_uscita_di_python_per_un_errore(script):
+    """Un'eccezione non gestita (es. dipendenze mancanti) esce con 1: non deve
+    poter passare per un intermedio mancante e aprire una issue falsa."""
+    assert script.ESITO_INTERMEDIO_MANCANTE != 1
+    assert script.ESITO_ALTRO_PROBLEMA != 1
+    assert script.ESITO_OK == 0
+    assert len({script.ESITO_OK, script.ESITO_ALTRO_PROBLEMA, script.ESITO_INTERMEDIO_MANCANTE}) == 3
+
+
 def test_i_moduli_di_areti_si_caricano_senza_home_assistant(script):
     """Il workflow non installa Home Assistant: lo script deve caricare auth
     e certificati come mini-pacchetto."""
@@ -175,7 +184,7 @@ def test_workflow_ha_solo_i_permessi_che_servono(workflow):
 def test_workflow_passi_coerenti_con_l_esito_dello_script(workflow, script):
     passi = workflow["jobs"]["controlla"]["steps"]
     controllo = next(p for p in passi if p.get("id") == "controllo")
-    # l'uscita 1 dello script non deve fermare lo step prima di scrivere l'esito
+    # l'uscita 3 dello script non deve fermare lo step prima di scrivere l'esito
     assert "set +e" in controllo["run"]
     assert "controlla_catena_areti.py" in controllo["run"]
     assert 'echo "esito=$?"' in controllo["run"]

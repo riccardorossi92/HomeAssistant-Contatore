@@ -30,7 +30,8 @@ jobs:
       - name: Controlla la catena TLS del portale
         id: controllo
         # La shell di default degli step e' "bash -e": senza set +e lo step
-        # si fermerebbe all'uscita 1 dello script prima di scrivere esito.
+        # si fermerebbe all'uscita 3 dello script prima di scrivere esito.
+        # L'1 e' quello di Python per un errore dello script: non apre issue.
         run: |
           set +e
           python3 scripts/controlla_catena_areti.py > rapporto.md
@@ -38,7 +39,7 @@ jobs:
           cat rapporto.md
 
       - name: Apri la issue se manca un intermedio
-        if: steps.controllo.outputs.esito == '1'
+        if: steps.controllo.outputs.esito == '3'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
