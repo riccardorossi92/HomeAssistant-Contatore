@@ -3,8 +3,9 @@
 Il server di Areti manda in handshake TLS solo il proprio certificato, senza
 l'intermedio che lo collega a una radice attendibile (vedi auth.py, "Gotcha
 TLS"). Gli intermedi DigiCert noti sono incorporati in auth.py, ma quando
-Areti rinnova il certificato sotto un intermedio diverso (2 e 27 dicembre
-2026, issue #38) le letture si fermano finche' non esce una versione nuova.
+Areti rinnova il certificato sotto un intermedio diverso (riemesso il 27
+novembre 2026, letture ferme dal 2 dicembre, issue #38) le letture si
+fermano finche' non esce una versione nuova.
 
 Qui si fa quello che fanno i browser ("AIA fetching"), con queste regole:
 - si parte solo se la verifica fallisce con "unable to get local issuer
