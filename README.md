@@ -379,9 +379,15 @@ riprovato nei giorni successivi, così non si creano buchi.
   di date qualsiasi in una sola chiamata: se c'è arretrato, un solo giro
   può recuperare più giorni insieme.
 - **SET Distribuzione**: solo al primo avvio la richiesta parte subito, per
-  verificare login e POD. Se ieri è già importato il portale non viene
-  nemmeno contattato. Si richiede un giorno per volta, quindi un arretrato
-  si recupera un giorno alla volta.
+  verificare login e POD. Se ieri è già importato e non ci sono arretrati,
+  il portale non viene contattato. Il primo ciclo serale che accede al
+  portale confronta anche i totali giornalieri degli ultimi 30 giorni
+  (prelievo e, se presente, immissione). Riscarica solo le curve dei giorni
+  mancanti o discordanti con un totale SET non stimato e le salva se sono
+  complete, non stimate e coerenti con quel totale. Nelle nuove installazioni
+  il controllo parte dal giorno precedente alla configurazione: per lo
+  storico anteriore si usa `recupera_storico`. Un problema nella sola
+  riverifica viene segnalato nei log senza invalidare l'import ordinario.
 
 **Edyna** non ha una coda di giorni da riprovare: il portale mostra un
 mese per volta e il ritardo di pubblicazione non è fisso: nella cattura del

@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import logging
 from datetime import date, datetime, time, timedelta
+from math import isfinite
 from typing import Any
 
 from homeassistant.core import HomeAssistant
@@ -72,7 +73,9 @@ def _kwh_ora(elemento: dict[str, Any]) -> float | None:
         return None
 
 
-def ore_del_giorno(consumi: list[dict[str, Any]], giorno: date) -> dict[datetime, float] | None:
+def ore_del_giorno(
+    consumi: list[dict[str, Any]], giorno: date, *, solo_non_stimate: bool = False,
+) -> dict[datetime, float] | None:
     """{inizio_ora_utc: kWh} per un giorno, o None se la risposta non
     contiene un giorno completo e coerente (vedi docstring del modulo)."""
     elementi = [
@@ -108,11 +111,22 @@ def ore_del_giorno(consumi: list[dict[str, Any]], giorno: date) -> dict[datetime
             return None
         del ordinati[2]
 
+    if solo_non_stimate:
+        etichette = list(range(24))
+        if attese == 23:
+            del etichette[2]
+        if attese == 25 and not cambio_ora:
+            etichette.insert(2, 2)
+        if [c.get("hour") for c in ordinati] != etichette or any(
+            c.get("estimated") is not False for c in ordinati
+        ):
+            return None
+
     mezzanotte = _mezzanotte_utc(giorno)
     ore: dict[datetime, float] = {}
     for indice, elemento in enumerate(ordinati):
         kwh = _kwh_ora(elemento)
-        if kwh is None:
+        if kwh is None or (solo_non_stimate and not isfinite(kwh)):
             _LOGGER.warning(
                 "Consumi SET Distribuzione del %s: ora %r senza valore leggibile - "
                 "giorno non importato",
