@@ -433,8 +433,15 @@ sensore e fino a quale giorno ci sono dati.
 - Si aggiornano a ogni giro dell'integrazione, quando arrivano dati nuovi, e
   a mezzanotte, quando un nuovo mese, trimestre o anno riparte da zero.
 - Il totale è **fino all'ultimo giorno importato**, non fino a oggi: ogni
-  distributore pubblica con il suo ritardo (vedi la tabella sopra). Per il
-  mese precedente, `dati_fino_al` dice se è completo.
+  distributore pubblica con il suo ritardo (vedi la tabella sopra).
+- Il totale somma **solo i giorni importati** in Home Assistant. Lo storico
+  precedente alla configurazione non si scarica da solo, quindi subito dopo
+  l'installazione mese precedente, trimestre e anno possono essere parziali:
+  per completarli usa l'azione `recupera_storico`. `dati_fino_al` indica
+  l'ultimo giorno con dati, ma non segnala i giorni mancanti prima.
+- Per lo stesso motivo, su E-Distribuzione il totale del mese precedente può
+  essere più basso della somma delle fasce F1-F3, che arrivano dal totale
+  mensile del portale e coprono tutto il mese.
 - Sono `unknown` finché il periodo non ha nemmeno un giorno importato, per
   non far passare per zero un dato che manca. Succede per il mese precedente
   nei primi giorni del mese, prima che il distributore pubblichi.
