@@ -22,9 +22,6 @@ ignore = [
     # I commenti (in italiano, spesso citazioni di messaggi reali delle API)
     # sfondano regolarmente le 100 colonne. Il codice vero resta sotto.
     "E501",
-    # `isinstance(x, (A, B))` e' piu' veloce a runtime di `isinstance(x, A | B)`:
-    # ruff stessa ha ritirato questa raccomandazione, la teniamo disattivata.
-    "UP038",
 ]
 
 [tool.ruff.lint.per-file-ignores]
