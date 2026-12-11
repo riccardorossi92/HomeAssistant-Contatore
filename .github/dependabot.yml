@@ -1,0 +1,15 @@
+version: 2
+updates:
+  # Solo le GitHub Actions: le dipendenze Python di test non hanno versioni
+  # fissate (la CI installa sempre le ultime), quindi Dependabot non avrebbe
+  # niente da aggiornare lì.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: "ci"
