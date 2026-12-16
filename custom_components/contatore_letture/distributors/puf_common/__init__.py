@@ -7,7 +7,7 @@ la curva oraria, importata come external statistics. Percorso: auth.py ->
 api.py (+ parse.py) -> statistics.py, guidato da coordinator.py (una lettura
 al giorno, mese per mese).
 
-Tutto è parametrizzato su const.Portale (nome, host, app, token). Ogni
+Tutto è parametrizzato su const.Portale (nome, host, percorso). Ogni
 distributore concreto vive in un modulo sottile (distributors/edyna.py,
 distributors/vreti.py) che definisce il suo Portale: se domani uno diverge,
 l'override va lì, senza toccare questa libreria - stesso schema di

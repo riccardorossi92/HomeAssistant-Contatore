@@ -193,7 +193,9 @@ class PufCoordinator(DataUpdateCoordinator[dict]):
                 self.entry.data[CONF_USERNAME], self.entry.data[CONF_PASSWORD]
             )
         except PufInvalidCredentials as err:
-            raise ConfigEntryAuthFailed(f"Credenziali {self.portale.nome} non valide: {err}") from err
+            raise ConfigEntryAuthFailed(
+                f"Credenziali {self.portale.nome} non valide: {err}"
+            ) from err
         except PufAuthError as err:
             raise UpdateFailed(f"Login {self.portale.nome} fallito: {err}") from err
         return PufApiClient(self._session, pagina, self.portale)

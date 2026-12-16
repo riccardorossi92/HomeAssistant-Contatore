@@ -1,7 +1,8 @@
 """Sensori diagnostici dei distributori sul portale PUF (Edyna, V-Reti): i
-dati veri finiscono in external statistics (statistics.py). Questi servono solo a vedere a colpo d'occhio lo stato
-dell'import, stessa filosofia minimale di pcf_common/edistribuzione/areti/ireti
-(un dispositivo "account" più uno per POD, poche entità diagnostiche)."""
+dati veri finiscono in external statistics (statistics.py). Questi servono
+solo a vedere a colpo d'occhio lo stato dell'import, stessa filosofia
+minimale di pcf_common/edistribuzione/areti/ireti (un dispositivo "account"
+più uno per POD, poche entità diagnostiche)."""
 from __future__ import annotations
 
 from datetime import date

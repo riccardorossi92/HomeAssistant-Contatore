@@ -83,7 +83,9 @@ class PufAuthClient:
         try:
             return await self._login(username, password)
         except aiohttp.ClientError as err:
-            raise PufAuthError(f"Errore di trasporto durante il login {self._portale.nome}: {err}") from err
+            raise PufAuthError(
+                f"Errore di trasporto durante il login {self._portale.nome}: {err}"
+            ) from err
         except TimeoutError as err:
             raise PufAuthError(f"Timeout durante il login {self._portale.nome}") from err
         except PufParseError as err:
@@ -127,11 +129,15 @@ class PufAuthClient:
         if redirect_dal_delta(risposta) is None:
             if _MESSAGGIO_CREDENZIALI in risposta:
                 raise PufInvalidCredentials("Nome utente o password non validi")
-            raise PufAuthError(f"Login {self._portale.nome}: risposta senza redirect né errore di credenziali")
+            raise PufAuthError(
+                f"Login {self._portale.nome}: risposta senza redirect né errore di credenziali"
+            )
 
         # 3. Pagina iniziale
         async with self._session.get(
-            self._portale.single_url, headers={**HEADERS_BROWSER, "Referer": self._login_con_ritorno}, timeout=_TIMEOUT
+            self._portale.single_url,
+            headers={**HEADERS_BROWSER, "Referer": self._login_con_ritorno},
+            timeout=_TIMEOUT,
         ) as resp:
             if resp.status != 200:
                 raise PufAuthError(f"GET Single.tws: HTTP {resp.status}")
@@ -145,7 +151,11 @@ class PufAuthClient:
         async with self._session.post(
             self._portale.single_url,
             data=dati,
-            headers={**HEADERS_BROWSER, "Origin": self._portale.host, "Referer": self._portale.single_url},
+            headers={
+                **HEADERS_BROWSER,
+                "Origin": self._portale.host,
+                "Referer": self._portale.single_url,
+            },
             timeout=_TIMEOUT,
         ) as resp:
             if resp.status != 200:
