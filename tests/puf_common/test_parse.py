@@ -1,4 +1,4 @@
-"""Test di distributors/edyna/parse.py sul markup reale (anonimizzato) della
+"""Test di distributors/puf_common/parse.py sul markup reale (anonimizzato) della
 cattura del 05/11/2026. Funzioni pure, nessuna rete."""
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ from datetime import date
 
 import pytest
 
-from custom_components.contatore_letture.distributors.edyna import parse as p
+from custom_components.contatore_letture.distributors.puf_common import parse as p
 
 from . import dati_reali as d
 
@@ -47,7 +47,7 @@ class TestForm:
         assert dict(p.campi_form(_soup(html)))["s"] == ""
 
     def test_senza_form_solleva(self):
-        with pytest.raises(p.EdynaParseError):
+        with pytest.raises(p.PufParseError):
             p.campi_form(_soup("<html><body>niente</body></html>"))
 
     def test_dati_postback_imposta_target_e_sovrascrive(self):
@@ -118,7 +118,7 @@ class TestUtenze:
 
     def test_intestazioni_inattese(self):
         html = d.pagina('<table id="x_gvUtenze"><tr><th>Altro</th></tr></table>')
-        with pytest.raises(p.EdynaParseError):
+        with pytest.raises(p.PufParseError):
             p.parse_utenze(_soup(html))
 
 
@@ -174,7 +174,7 @@ class TestCurvaOraria:
         assert c[date(2026, 10, 3)][5] is None
 
     def test_senza_griglia_solleva(self):
-        with pytest.raises(p.EdynaParseError):
+        with pytest.raises(p.PufParseError):
             p.parse_curva_oraria(_soup(d.pagina_curve()))
 
     @pytest.mark.parametrize(

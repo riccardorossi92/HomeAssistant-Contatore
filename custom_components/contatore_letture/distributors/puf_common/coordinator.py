@@ -1,4 +1,5 @@
-"""DataUpdateCoordinator per Edyna.
+"""DataUpdateCoordinator per i distributori sul portale Terranova PUF
+(Edyna, V-Reti).
 
 Design (il "perché" in documentation/protocols/edyna-protocol.md):
 
@@ -51,11 +52,11 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util import dt as dt_util
 
 from ...const import DOMAIN
-from .api import EdynaApiClient, EdynaApiError
+from .api import PufApiClient, PufApiError
 from .auth import (
-    EdynaAuthClient,
-    EdynaAuthError,
-    EdynaInvalidCredentials,
+    PufAuthClient,
+    PufAuthError,
+    PufInvalidCredentials,
     nuovo_cookie_jar,
 )
 from .const import (
@@ -69,6 +70,7 @@ from .const import (
     MAX_MESI_PER_CICLO,
     MAX_MESI_RECUPERO_STORICO,
     MESI_PRIMO_AVVIO,
+    Portale,
     orario_casuale,
     orario_da_opzioni,
 )
@@ -92,19 +94,20 @@ def _mese_precedente(giorno: date, quanti: int) -> date:
     return date(indice // 12, indice % 12 + 1, 1)
 
 
-class EdynaCoordinator(DataUpdateCoordinator[dict]):
-    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+class PufCoordinator(DataUpdateCoordinator[dict]):
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry, portale: Portale) -> None:
         super().__init__(
             hass,
             _LOGGER,
-            name=f"{DOMAIN} (Edyna)",
+            name=f"{DOMAIN} ({portale.nome})",
             update_interval=timedelta(minutes=DEFAULT_UPDATE_INTERVAL_MINUTES),
             config_entry=entry,
         )
         self.entry = entry
+        self.portale = portale
         self.pods: list[str] = list(entry.data[CONF_PODS])
         self._session = async_create_clientsession(hass, cookie_jar=nuovo_cookie_jar())
-        self._auth = EdynaAuthClient(self._session)
+        self._auth = PufAuthClient(self._session, portale)
         self._orario_ripiego: time | None = None
         # Giorno (locale) dell'ultima richiesta completata: la prima dopo
         # l'orario, poi i retry orari finche' manca solo ieri.
@@ -184,27 +187,29 @@ class EdynaCoordinator(DataUpdateCoordinator[dict]):
                 manca_ieri = True
         return manca_ieri
 
-    async def _async_login(self) -> EdynaApiClient:
+    async def _async_login(self) -> PufApiClient:
         try:
             pagina = await self._auth.async_login(
                 self.entry.data[CONF_USERNAME], self.entry.data[CONF_PASSWORD]
             )
-        except EdynaInvalidCredentials as err:
-            raise ConfigEntryAuthFailed(f"Credenziali Edyna non valide: {err}") from err
-        except EdynaAuthError as err:
-            raise UpdateFailed(f"Login Edyna fallito: {err}") from err
-        return EdynaApiClient(self._session, pagina)
+        except PufInvalidCredentials as err:
+            raise ConfigEntryAuthFailed(
+                f"Credenziali {self.portale.nome} non valide: {err}"
+            ) from err
+        except PufAuthError as err:
+            raise UpdateFailed(f"Login {self.portale.nome} fallito: {err}") from err
+        return PufApiClient(self._session, pagina, self.portale)
 
     async def _async_giorni_mese(
         self,
-        api: EdynaApiClient,
+        api: PufApiClient,
         pod: str,
         anno: int,
         mese: int,
         data_da: date,
         data_a: date,
     ) -> dict[date, dict[datetime, float]]:
-        """I giorni validi del mese dentro [data_da, data_a]. EdynaApiError
+        """I giorni validi del mese dentro [data_da, data_a]. PufApiError
         se il portale risponde male."""
         curva = await api.async_get_curva_mese(pod, anno, mese)
         giorni: dict[date, dict[datetime, float]] = {}
@@ -248,18 +253,18 @@ class EdynaCoordinator(DataUpdateCoordinator[dict]):
             dati_pod["ultima_data_disponibile"] = ultima.isoformat() if ultima else None
         return {"by_pod": by_pod}
 
-    async def _async_ciclo_pod(self, api: EdynaApiClient, pod: str, dati_pod: dict) -> None:
+    async def _async_ciclo_pod(self, api: PufApiClient, pod: str, dati_pod: dict) -> None:
         mesi, data_da, data_a = await self._async_mesi_da_leggere(pod)
         if len(mesi) > MAX_MESI_PER_CICLO:
             mesi = mesi[:MAX_MESI_PER_CICLO]
             self._servono_altri_cicli = True
 
         ricevuti: dict[date, dict[datetime, float]] = {}
-        errore: EdynaApiError | None = None
+        errore: PufApiError | None = None
         for anno, mese in mesi:
             try:
                 ricevuti.update(await self._async_giorni_mese(api, pod, anno, mese, data_da, data_a))
-            except EdynaApiError as err:
+            except PufApiError as err:
                 errore = err
                 self._servono_altri_cicli = False
                 break
@@ -269,18 +274,21 @@ class EdynaCoordinator(DataUpdateCoordinator[dict]):
             ore: dict[datetime, float] = {}
             for ore_giorno in ricevuti.values():
                 ore.update(ore_giorno)
-            await async_import_ore(self.hass, pod, ore)
+            await async_import_ore(self.hass, pod, ore, self.portale.nome)
             ultimo = max(ricevuti)
             dati_pod["ultimo_giorno_importato"] = ultimo.isoformat()
             dati_pod["kwh_ultimo_giorno_importato"] = sum(ricevuti[ultimo].values())
             _LOGGER.info(
-                "POD %s: importati %d giorni Edyna (fino al %s)", pod, len(ricevuti), ultimo
+                "POD %s: importati %d giorni %s (fino al %s)",
+                pod, len(ricevuti), self.portale.nome, ultimo,
             )
         elif errore is None:
-            _LOGGER.info("POD %s: nessun giorno nuovo sul portale Edyna", pod)
+            _LOGGER.info("POD %s: nessun giorno nuovo sul portale %s", pod, self.portale.nome)
 
         if errore is not None:
-            raise UpdateFailed(f"Errore leggendo le curve Edyna del POD {pod}: {errore}") from errore
+            raise UpdateFailed(
+                f"Errore leggendo le curve {self.portale.nome} del POD {pod}: {errore}"
+            ) from errore
 
     # ------------------------------------------------------------------
     # Recupero storico manuale (azione contatore_letture.recupera_storico)
@@ -317,8 +325,8 @@ class EdynaCoordinator(DataUpdateCoordinator[dict]):
 
         api = await self._async_login()
         _LOGGER.info(
-            "Recupero storico Edyna avviato: %s - %s (%d mesi, POD: %s)",
-            data_da, data_a, len(mesi), ", ".join(pod_da_recuperare),
+            "Recupero storico %s avviato: %s - %s (%d mesi, POD: %s)",
+            self.portale.nome, data_da, data_a, len(mesi), ", ".join(pod_da_recuperare),
         )
 
         fallimenti: list[str] = []
@@ -331,7 +339,7 @@ class EdynaCoordinator(DataUpdateCoordinator[dict]):
                     ricevuti = await self._async_giorni_mese(
                         api, pod_corrente, anno, mese, data_da, data_a
                     )
-                except EdynaApiError as err:
+                except PufApiError as err:
                     _LOGGER.warning(
                         "POD %s: errore recuperando %02d/%d: %s", pod_corrente, mese, anno, err
                     )
@@ -341,7 +349,7 @@ class EdynaCoordinator(DataUpdateCoordinator[dict]):
                     ore: dict[datetime, float] = {}
                     for ore_giorno in ricevuti.values():
                         ore.update(ore_giorno)
-                    await async_import_ore(self.hass, pod_corrente, ore)
+                    await async_import_ore(self.hass, pod_corrente, ore, self.portale.nome)
                 trovati += len(ricevuti)
 
             giorni_importati += trovati

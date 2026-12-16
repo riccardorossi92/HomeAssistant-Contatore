@@ -1,4 +1,4 @@
-"""Pagine del portale Edyna per i test, anonimizzate.
+"""Pagine del portale PUF (catture Edyna) per i test, anonimizzate.
 
 I frammenti HTML sono il markup REALE della cattura del 05/11/2026 (account
 con un POD attivo): griglia Utenze, selettore Anno, tabella dei mesi,

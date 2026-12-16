@@ -5,7 +5,7 @@ Unofficial meta-integration for Italian electricity distributor meter data in Ho
 [![hacs_badge](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://hacs.xyz)
 [![Validate](https://github.com/riccardorossi92/HomeAssistant-Contatore/actions/workflows/validate.yml/badge.svg)](https://github.com/riccardorossi92/HomeAssistant-Contatore/actions/workflows/validate.yml)
 
-> **Disclaimer:** This is an unofficial integration and is not affiliated with or endorsed by ARERA, Duereti, Unareti, RetiPiù, Reti Valtellina Valchiavenna, E-Distribuzione, Areti, Ireti, SET Distribuzione, Edyna, or any other distributor in any way.
+> **Disclaimer:** This is an unofficial integration and is not affiliated with or endorsed by ARERA, Duereti, Unareti, RetiPiù, Reti Valtellina Valchiavenna, E-Distribuzione, Areti, Ireti, SET Distribuzione, Edyna, V-Reti, or any other distributor in any way.
 
 Integrazione per Home Assistant che, dato il tuo comune, individua
 automaticamente il distributore elettrico competente (interrogando
@@ -29,6 +29,7 @@ Invece di dover sapere in anticipo quale distributore ti serve,
 | Ireti | Username + password | `recupera_storico` | Giorno da 25 ore (25/10/2026) da ricontrollare; POD di produzione non supportati |
 | SET Distribuzione | Email + password | `recupera_storico` | |
 | Edyna | Nome utente + password | `recupera_storico` | Giorno da 23 ore (cambio d'ora di marzo 2027) non ancora osservato; POD di produzione e immissione non supportati |
+| V-Reti | Nome utente ("Identificativo") + password | `recupera_storico` | Stesso codice di Edyna, provato da terminale su un mese reale ma non ancora in Home Assistant; la tabella delle curve del portale a volte resta vuota per ore |
 
 Per i comuni serviti da un distributore non ancora supportato, il wizard di
 configurazione permette comunque di selezionarlo manualmente se sai che è
@@ -53,7 +54,7 @@ manca ancora la conferma delle sezioni Letture/Curve, che il manuale
 pubblico del portale PUF descrive come letture mensili e curve orarie
 per POD. Esiste anche un'app mobile con un backend JSON separato: registrazione
 e accesso verificati (senza password né 2FA), ma da un account vuoto, quindi
-ancora nessun dato di consumo visto. Stesso tipo di portale ASP.NET WebForms di Edyna (già supportato) (probabilmente
+ancora nessun dato di consumo visto. Stesso tipo di portale ASP.NET WebForms di Edyna e V-Reti (già supportati) (probabilmente
 stesso vendor, Terranova). Se hai una fornitura Deval con un'utenza
 registrata sul PUF puoi aiutare — vedi
 [documentation/protocols/deval-protocol.md](documentation/protocols/deval-protocol.md).
@@ -61,22 +62,10 @@ registrata sul PUF puoi aiutare — vedi
 </details>
 
 <details>
-<summary><b>V-Reti</b> (Verona/Vicenza/Grezzana, gruppo AGSM AIM, ex Megareti) — login ok, account in attesa di validazione</summary>
-
-Stesso prodotto Terranova PUF di Edyna e Deval, login verificato con una
-cattura reale (senza 2FA, a differenza di Deval) — ma da un account
-ancora in attesa di validazione da parte del distributore, quindi manca
-ancora la conferma delle sezioni Letture/Curve. Se hai una fornitura
-elettrica V-Reti già validata (con POD associato) puoi aiutare — vedi
-[documentation/protocols/v-reti-protocol.md](documentation/protocols/v-reti-protocol.md).
-
-</details>
-
-<details>
 <summary><b>DEA</b> (Osimo/Recanati, Ortona, Sanremo, Bresciano — Distribuzione Elettrica Adriatica) — login ok, nessun POD associato</summary>
 
 Quarta istanza dello stesso prodotto Terranova PUF di Edyna, Deval e
-V-Reti, con registrazione self-service online. Login verificato con una
+V-Reti (Edyna e V-Reti già supportati), con registrazione self-service online. Login verificato con una
 cattura reale (senza 2FA, identico a V-Reti) da un account attivo ma
 senza utenze associate: la pagina Utenze ha le colonne Letture e Curve
 per ogni POD, ma resta da vedere cosa restituiscono. Se hai una fornitura DEA con il POD visibile in "Utenze"

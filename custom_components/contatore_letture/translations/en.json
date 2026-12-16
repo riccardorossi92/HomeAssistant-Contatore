@@ -170,23 +170,23 @@
           "password": "Password"
         }
       },
-      "edyna_user": {
-        "title": "Edyna - Sign in",
-        "description": "Use the same credentials as the Edyna portal (portaledistributore.edyna.net): the **username**, not the email address, and the password. No OTP code is required.",
+      "puf_user": {
+        "title": "{distributor} - Sign in",
+        "description": "Use the same credentials as the {distributor} portal ({portale}): the **username** (the portal may call it \"Identificativo\"), not the email address, and the password. No OTP code is required.",
         "data": {
           "username": "Username",
           "password": "Password"
         }
       },
-      "edyna_pod": {
-        "title": "Edyna - Select PODs",
+      "puf_pod": {
+        "title": "{distributor} - Select PODs",
         "description": "You can select more than one POD to monitor several of them with this same configuration.",
         "data": {
           "pods": "POD"
         }
       },
-      "edyna_reauth_user": {
-        "title": "Edyna - Sign in again",
+      "puf_reauth_user": {
+        "title": "{distributor} - Sign in again",
         "description": "The saved credentials are no longer valid for these PODs: {pod_correnti}. Sign in again with your username and password.",
         "data": {
           "username": "Username",
@@ -264,8 +264,8 @@
       "no_ireti_pods_associated": "Your SmartPOD account does not have any POD associated yet. Sign in to the portal (smartpod.ireti.it), use \"Aggiungi POD\" (Add POD) with the code of your supply, then try this setup again.",
       "setdistribuzione_pods_failed": "Unexpected error while retrieving the supplies from the mySET account. Start the setup again.",
       "no_setdistribuzione_pods": "Your mySET account has no electricity supply associated. Sign in to the customer area (myset.setdistribuzione.it), check that the supply appears among your utilities, then try this setup again.",
-      "edyna_pods_failed": "Unexpected error while retrieving the supplies from the Edyna portal. Start the setup again.",
-      "no_edyna_pods": "Your Edyna account has no electricity withdrawal supply associated. Sign in to the portal (portaledistributore.edyna.net), check that the supply appears among the Utenze, then try this setup again."
+      "puf_pods_failed": "Unexpected error while retrieving the supplies from the {distributor} portal. Start the setup again.",
+      "no_puf_pods": "Your {distributor} account has no electricity withdrawal supply associated. Sign in to the portal ({portale}), check that the supply appears among the Utenze (and that the account is no longer waiting for validation), then try this setup again."
     }
   },
   "options": {

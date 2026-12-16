@@ -1,4 +1,4 @@
-"""Test di distributors/edyna/statistics.py: dalle 25 colonne del portale ai
+"""Test di distributors/puf_common/statistics.py: dalle 25 colonne del portale ai
 bucket orari UTC. Solo funzioni pure. Fuso Europe/Rome.
 
 Il giorno da 25 ore è provato su dati reali (colonna 25 = seconda 02-03); il
@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from homeassistant.util import dt as dt_util
 
-from custom_components.contatore_letture.distributors.edyna import statistics as st
+from custom_components.contatore_letture.distributors.puf_common import statistics as st
 
 
 @pytest.fixture(autouse=True)

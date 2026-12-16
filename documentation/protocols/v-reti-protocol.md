@@ -1,16 +1,20 @@
-# V-Reti — stato della ricerca (supporto non ancora implementato)
+# V-Reti — supportato (stesso codice di Edyna)
 
 **V-Reti S.p.A.** (ex Megareti, nata dall'integrazione con Servizi a Rete —
 gruppo **AGSM AIM**) — distributore di energia elettrica (e gas) nei
 Comuni di **Verona**, **Vicenza** e **Grezzana**. P.IVA `03178060236`
-(fonte: registro imprese). **Non ancora supportato.**
+(fonte: registro imprese). **Supportato** da `distributors/vreti.py`, modulo
+sottile sulla libreria condivisa `distributors/puf_common/` (la stessa di
+[Edyna](edyna-protocol.md)): cambiano solo host e percorso del portale.
 
-Aggiornamento 14/09/2026: prima cattura HAR reale disponibile — login
-completo (credenziali, **senza 2FA**), ma da un account **in attesa di
-validazione** (registrazione self-service non ancora approvata dal
-distributore): stesso punto di partenza "account senza dati da mostrare"
-già visto per [Edyna](edyna-protocol.md), ma qui il motivo è noto ed
-esplicito (vedi sotto), non solo "nessun POD associato".
+Cronologia:
+
+- 14/09/2026: prima cattura HAR — login completo (credenziali, **senza
+  2FA**), ma da un account **in attesa di validazione**, quindi senza dati.
+- 15-16/12/2026: prova dal vivo con un account validato e un POD elettrico
+  di prelievo (vedi [Prova dal vivo](#prova-dal-vivo-15-16122026)): il codice
+  di Edyna, puntato sul portale V-Reti, ha percorso l'intera catena e letto un
+  mese intero di curve orarie senza modifiche.
 
 ## Quadro generale
 
@@ -72,7 +76,7 @@ account e menu completo.
 > risposta del login: non è quindi un limite sistematico di Safari, va
 > verificato caso per caso.
 
-### Stato dell'account osservato
+### Stato dell'account della prima cattura
 
 L'account usato per la cattura è risultato **in attesa di validazione**:
 il pannello messaggi post-login mostra testualmente *"L'utenza
@@ -95,33 +99,58 @@ mandanti" (impersonificazione per chi gestisce più utenze per conto
 terzi — funzione business, non rilevante qui).
 
 Non essendoci un POD attivo raggiungibile, **Utenze** non è stata
-esplorata oltre il click sulla voce di menu: resta da vedere se al suo
-interno la struttura Letture/Curve sia identica a quella documentata per
-Deval (probabile, stesso prodotto) una volta disponibile un account
-validato con un POD elettrico associato.
+esplorata oltre il click sulla voce di menu: lo è stata con l'account
+validato del 15-16/12/2026, vedi sotto.
+
+## Prova dal vivo (15-16/12/2026)
+
+Account validato con un POD elettrico di prelievo, provato con
+`scripts/verify_puf_login.py --distributore vreti` (che usa il codice vero
+di `puf_common`) e nel browser.
+
+- **Login**: come sopra, nessun 2FA nemmeno su questo secondo account. Il
+  modulo di login chiama il campo utente **"Identificativo"**: è il nome
+  utente, non l'email. Dopo il login il browser atterra su `Home.tws` (una
+  home a widget vuota, senza menu); `Single.tws`, dove va l'integrazione,
+  mostra il menu completo.
+- **Utenze**: stessa griglia di Edyna, con gli stessi filtri (Servizio
+  "Energia Elettrica", Ruolo "Prelievo") e gli stessi id. Le azioni per riga
+  visibili senza scorrere sono Dettaglio e Pratiche; **Letture** e **Curve**
+  ci sono, più a destra nella tabella (`btnLetture`, `btnCurve`).
+- **Curve** (tab "Dati di misura: &lt;POD&gt;"): selettore Anno (2019-2026),
+  tabelle mensili per energia attiva e reattive, poi il tab delle curve
+  orarie, 25 colonne come Edyna. Novembre 2026: 30 giorni, 1.482,520 kWh,
+  uguale al totale della tabella dei mesi (1.482,491 kWh, arrotondamenti).
+  Il 16/12 il mese di novembre era completo.
+- **Tabella delle curve a volte vuota**: il 15/12 la tabella dei mesi
+  rispondeva "Nessun risultato" per il 2025 e il 2026, nel browser come nello
+  script, e in pochi secondi (non un timeout); dieci minuti prima, nel
+  browser, i dati c'erano. Il giorno dopo il mese è arrivato in 68 secondi.
+  Non è chiaro se dipenda dal carico del portale o da un limite sulle
+  richieste. Per l'integrazione non serve un rimedio: un mese senza dati non
+  sposta l'ultimo giorno importato e viene richiesto di nuovo al giro
+  successivo.
+- **Letture** (tab "Dati di Lettura"): una lettura al primo di ogni mese, con
+  energia attiva e reattiva per fascia F1/F2/F3 e potenza di picco. Sono
+  **letture del contatore**, non consumi, e la differenza tra due letture
+  (circa 74 kWh in novembre) è circa **un ventesimo** del totale delle curve
+  dello stesso mese. Probabile costante di lettura del misuratore (fornitura
+  con trasformatori di corrente), non verificata: l'integrazione importa le
+  curve, che sono già in kWh e coincidono con la tabella dei mesi.
 
 ## Cosa manca
 
-1. Un account **validato dal distributore** (questa cattura si è fermata
-   proprio su quel gradino) **con almeno un POD elettrico associato**,
-   per arrivare alle sezioni Letture/Curve sotto "Utenze".
-2. Con quell'account: la stessa verifica già fatta per Deval, ovvero se
-   l'export delle curve produce un file scaricabile diretto o un flusso
-   differito, e in che formato.
-3. Conferma che il login **non richieda mai 2FA** (qui non osservato, ma
-   su un solo account non si può escludere che dipenda da un'impostazione
-   per utenza, come invece è *sempre* obbligatorio per Deval).
+1. Una prova in Home Assistant reale (finora solo da terminale).
+2. Conferma su altri account: un solo POD, una sola fornitura non domestica.
+3. Il giorno da 23 ore (cambio d'ora di marzo), non ancora osservato, come
+   per Edyna.
 
 ## Come contribuire
 
-Serve chi ha una fornitura elettrica V-Reti (Verona, Vicenza o
-Grezzana) con un'utenza **già validata e con POD associato** sul Portale
-Utente. Cattura HAR manuale (Chrome, Firefox o anche Safari — qui il
-cookie di sessione risulta comunque incluso, vedi nota sopra): login +
-sezione Utenze/Letture/Curve con almeno un mese che produca un
-risultato. Vedi
-[Aiutare senza scrivere codice](../CONTRIBUTING.md#aiutare-senza-scrivere-codice-raccolta-dati)
-in CONTRIBUTING.md: **non allegare la HAR grezza a una issue pubblica**
-(contiene token di sessione e dati personali in chiaro, incluse le
-credenziali di login inviate nel POST — va condivisa in privato, mai
-online) — apri prima una issue per concordare come condividerla.
+Se hai una fornitura elettrica V-Reti e qualcosa non torna, prova prima la
+catena da terminale con `scripts/verify_puf_login.py --distributore vreti`
+(vedi [documentation/scripts.md](../scripts.md)) e allega l'output, che
+maschera i POD. Le pagine salvate con `--salva-html` e le catture HAR
+contengono dati personali (e una HAR anche le credenziali inviate nel POST):
+**non allegarle a una issue pubblica** — vedi
+[Aiutare senza scrivere codice](../../CONTRIBUTING.md#aiutare-senza-scrivere-codice-raccolta-dati).

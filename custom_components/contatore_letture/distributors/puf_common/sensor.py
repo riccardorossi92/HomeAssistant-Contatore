@@ -1,7 +1,8 @@
-"""Sensori diagnostici Edyna: i dati veri finiscono in external statistics
-(statistics.py). Questi servono solo a vedere a colpo d'occhio lo stato
-dell'import, stessa filosofia minimale di pcf_common/edistribuzione/areti/ireti
-(un dispositivo "account" più uno per POD, poche entità diagnostiche)."""
+"""Sensori diagnostici dei distributori sul portale PUF (Edyna, V-Reti): i
+dati veri finiscono in external statistics (statistics.py). Questi servono
+solo a vedere a colpo d'occhio lo stato dell'import, stessa filosofia
+minimale di pcf_common/edistribuzione/areti/ireti (un dispositivo "account"
+più uno per POD, poche entità diagnostiche)."""
 from __future__ import annotations
 
 from datetime import date
@@ -16,51 +17,56 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from ...const import DOMAIN
 from ...consumo_periodo import crea_sensori_consumo
 from ...device_helpers import assicura_dispositivo_padre, collega_al_padre
-from .coordinator import EdynaCoordinator
+from .coordinator import PufCoordinator
 
 
-def _device_info_account(entry: ConfigEntry) -> dict:
+def _device_info_account(entry: ConfigEntry, nome: str) -> dict:
     """Dispositivo "genitore" per tutti i POD di questa config entry -
     stesso identico pattern di pcf_common/edistribuzione/areti/ireti."""
     return {
         "identifiers": {(DOMAIN, entry.entry_id)},
-        "name": "Edyna",
-        "manufacturer": "Edyna",
+        "name": nome,
+        "manufacturer": nome,
         "model": "Account portale",
     }
 
 
-def _device_info_pod(entry: ConfigEntry, pod: str, id_padre: str | None = None) -> dict:
+def _device_info_pod(
+    entry: ConfigEntry, pod: str, nome: str, id_padre: str | None = None
+) -> dict:
     info = {
         "identifiers": {(DOMAIN, f"{entry.entry_id}_{pod}")},
         "name": f"POD {pod}",
-        "manufacturer": "Edyna",
+        "manufacturer": nome,
         "model": "Punto di prelievo",
     }
     return collega_al_padre(info, {(DOMAIN, entry.entry_id)}, id_padre)
 
 
-def build_edyna_entities(hass, coordinator: EdynaCoordinator) -> list[SensorEntity]:
-    """Costruisce le entità sensor per una config entry Edyna - chiamata
+def build_puf_entities(hass, coordinator: PufCoordinator) -> list[SensorEntity]:
+    """Costruisce le entità sensor per una config entry PUF - chiamata
     dal sensor.py di contatore_letture (non è un platform entry point
     autonomo: un solo sensor.py serve tutti i distributori)."""
     entry = coordinator.entry
+    nome = coordinator.portale.nome
 
-    id_padre = assicura_dispositivo_padre(hass, entry.entry_id, dict(_device_info_account(entry)))
+    id_padre = assicura_dispositivo_padre(
+        hass, entry.entry_id, dict(_device_info_account(entry, nome))
+    )
 
-    entities: list[SensorEntity] = [EdynaPodConfiguratiSensor(coordinator, entry)]
+    entities: list[SensorEntity] = [PufPodConfiguratiSensor(coordinator, entry)]
     for pod in coordinator.pods:
-        entities.append(EdynaUltimaDataDisponibileSensor(coordinator, entry, pod, id_padre))
-        entities.append(EdynaConsumoGiornoSensor(coordinator, entry, pod, id_padre))
+        entities.append(PufUltimaDataDisponibileSensor(coordinator, entry, pod, id_padre))
+        entities.append(PufConsumoGiornoSensor(coordinator, entry, pod, id_padre))
         entities.extend(
             crea_sensori_consumo(
-                hass, entry, coordinator, pod, _device_info_pod(entry, pod, id_padre)
+                hass, entry, coordinator, pod, _device_info_pod(entry, pod, nome, id_padre)
             )
         )
     return entities
 
 
-class EdynaPodConfiguratiSensor(SensorEntity):
+class PufPodConfiguratiSensor(SensorEntity):
     """Vive sul dispositivo "account", equivalente di
     Pcf/Edistribuzione/Areti/IretiPodConfiguratiSensor."""
 
@@ -68,21 +74,21 @@ class EdynaPodConfiguratiSensor(SensorEntity):
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:counter"
 
-    def __init__(self, coordinator: EdynaCoordinator, entry: ConfigEntry) -> None:
+    def __init__(self, coordinator: PufCoordinator, entry: ConfigEntry) -> None:
         super().__init__()
         self.coordinator = coordinator
         self._attr_unique_id = f"{entry.entry_id}_pod_configurati"
         self._attr_name = "POD configurati"
         self._attr_native_value = len(coordinator.pods)
-        self._attr_device_info = _device_info_account(entry)
+        self._attr_device_info = _device_info_account(entry, coordinator.portale.nome)
 
     @property
     def extra_state_attributes(self):
         return {"pods": list(self.coordinator.pods)}
 
 
-class EdynaUltimaDataDisponibileSensor(
-    CoordinatorEntity[EdynaCoordinator], RestoreEntity, SensorEntity
+class PufUltimaDataDisponibileSensor(
+    CoordinatorEntity[PufCoordinator], RestoreEntity, SensorEntity
 ):
     """Ultima data (locale) per cui sono realmente arrivati dati curva per
     un POD - legge lo stato reale delle external statistics, non solo se
@@ -94,14 +100,16 @@ class EdynaUltimaDataDisponibileSensor(
     _attr_icon = "mdi:calendar-check"
 
     def __init__(
-        self, coordinator: EdynaCoordinator, entry: ConfigEntry, pod: str,
+        self, coordinator: PufCoordinator, entry: ConfigEntry, pod: str,
         id_padre: str | None = None,
     ) -> None:
         super().__init__(coordinator)
         self._pod = pod
         self._attr_unique_id = f"{entry.entry_id}_{pod}_ultima_data_disponibile"
         self._attr_name = "Ultima data disponibile"
-        self._attr_device_info = _device_info_pod(entry, pod, id_padre)
+        self._attr_device_info = _device_info_pod(
+            entry, pod, coordinator.portale.nome, id_padre
+        )
         self._ripristinato: date | None = None
 
     async def async_added_to_hass(self) -> None:
@@ -122,7 +130,7 @@ class EdynaUltimaDataDisponibileSensor(
         return self._ripristinato
 
 
-class EdynaConsumoGiornoSensor(CoordinatorEntity[EdynaCoordinator], RestoreEntity, SensorEntity):
+class PufConsumoGiornoSensor(CoordinatorEntity[PufCoordinator], RestoreEntity, SensorEntity):
     """Consumo totale (kWh) dell'ultimo giorno importato per un POD -
     equivalente di EdistribuzioneConsumoGiornoSensor. Volutamente senza
     state_class 'energy': quel valore vive sulle external statistics
@@ -134,14 +142,16 @@ class EdynaConsumoGiornoSensor(CoordinatorEntity[EdynaCoordinator], RestoreEntit
     _attr_icon = "mdi:lightning-bolt"
 
     def __init__(
-        self, coordinator: EdynaCoordinator, entry: ConfigEntry, pod: str,
+        self, coordinator: PufCoordinator, entry: ConfigEntry, pod: str,
         id_padre: str | None = None,
     ) -> None:
         super().__init__(coordinator)
         self._pod = pod
         self._attr_unique_id = f"{entry.entry_id}_{pod}_consumo_giorno"
         self._attr_name = "Consumo ultimo giorno importato"
-        self._attr_device_info = _device_info_pod(entry, pod, id_padre)
+        self._attr_device_info = _device_info_pod(
+            entry, pod, coordinator.portale.nome, id_padre
+        )
         # Ultimo valore valido (kWh) e giorno a cui si riferisce: restano
         # nei cicli senza dati nuovi e si ripristinano dopo un riavvio.
         self._ultimo_valore: float | None = None

@@ -1,9 +1,9 @@
-"""Lettura dell'HTML del portale Edyna (ASP.NET WebForms, nessun JSON).
+"""Lettura dell'HTML del portale Terranova PUF (ASP.NET WebForms, nessun JSON).
 
 Funzioni pure, senza rete né Home Assistant, così si provano su HTML di
 esempio. Il markup è quello delle catture reali del 05/11/2026 (vedi
 documentation/protocols/edyna-protocol.md); un parser che non trova quello che
-si aspetta solleva EdynaParseError invece di restituire dati parziali.
+si aspetta solleva PufParseError invece di restituire dati parziali.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ _RE_MESE_CURVA = re.compile(r"Consumi del mese:\s*(\d{1,2})/(\d{4})")
 _INPUT_NON_INVIATI = {"submit", "button", "image", "reset", "file"}
 
 
-class EdynaParseError(Exception):
+class PufParseError(Exception):
     """La pagina non ha la struttura attesa."""
 
 
@@ -52,7 +52,7 @@ def campi_form(soup: BeautifulSoup) -> list[tuple[str, str]]:
     selezionato, checkbox/radio spuntati. Niente pulsanti."""
     form = soup.find("form", id="fMain") or soup.find("form")
     if form is None:
-        raise EdynaParseError("Nessun form nella pagina")
+        raise PufParseError("Nessun form nella pagina")
     campi: list[tuple[str, str]] = []
     for el in form.find_all(["input", "select", "textarea"]):
         nome = el.get("name")
@@ -192,7 +192,7 @@ def parse_utenze(soup: BeautifulSoup) -> list[Fornitura]:
         i_pod = intestazioni.index("Codice utenza")
         i_ruolo = intestazioni.index("Ruolo")
     except ValueError as err:
-        raise EdynaParseError(f"Intestazioni della griglia Utenze inattese: {intestazioni}") from err
+        raise PufParseError(f"Intestazioni della griglia Utenze inattese: {intestazioni}") from err
     i_stato = intestazioni.index("Stato") if "Stato" in intestazioni else None
 
     forniture = []
@@ -312,10 +312,10 @@ def numero_italiano(testo: str) -> float | None:
 def parse_curva_oraria(soup: BeautifulSoup) -> dict[date, list[float | None]]:
     """{giorno: [kWh ora 1 ... ora 25]} dalla griglia 'Dati di misura orari'.
     Una cella non numerica diventa None (il chiamante scarta il giorno).
-    Solleva EdynaParseError se la griglia manca."""
+    Solleva PufParseError se la griglia manca."""
     tabella = _tabella(soup, "gvCurveOrarieEE")
     if tabella is None:
-        raise EdynaParseError("Griglia delle curve orarie non trovata")
+        raise PufParseError("Griglia delle curve orarie non trovata")
     giorni: dict[date, list[float | None]] = {}
     for riga in tabella.find_all("tr"):
         celle = riga.find_all("td")

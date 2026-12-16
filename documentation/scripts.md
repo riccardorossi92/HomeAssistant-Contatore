@@ -152,3 +152,20 @@ a che ora viene pubblicato il giorno precedente (vedi
 [`set-distribuzione-protocol.md`](protocols/set-distribuzione-protocol.md)).
 
 Richiede solo `aiohttp` (`pip install aiohttp`).
+
+## `scripts/verify_puf_login.py`
+
+Testa da terminale un portale **Terranova PUF** (`--distributore edyna` o
+`--distributore vreti`): login, griglia Utenze, POD elettrici di prelievo e
+la curva oraria di un mese (`--mese AAAA-MM`, predefinito: il mese scorso).
+Importa `auth.py`/`api.py`/`parse.py` reali di `distributors/puf_common/`, e
+legge host e percorso del portale dal modulo sottile del distributore, quindi
+verifica il codice che gira in Home Assistant. Il portale è lento: un mese
+può chiedere più di un minuto.
+
+L'output è fatto per essere incollato in una issue: i POD compaiono
+mascherati. Con `--salva-html CARTELLA` salva anche le pagine attraversate,
+utili per capire dove si ferma la catena: contengono POD, nome e indirizzo,
+quindi **non vanno pubblicate**.
+
+Richiede `aiohttp` e `beautifulsoup4` (`pip install aiohttp beautifulsoup4`).
