@@ -1,4 +1,4 @@
-"""Test di distributors/edyna/coordinator.py: quando chiedere (una volta al
+"""Test di distributors/puf_common/coordinator.py: quando chiedere (una volta al
 giorno dopo l'orario, subito al primo avvio), quali mesi leggere, che cosa
 importare, login solo quando serve, ConfigEntryAuthFailed ed esiti di
 recupera_storico (stesso contratto degli altri distributori, issue #4)."""
@@ -18,14 +18,14 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.contatore_letture.const import DOMAIN
-from custom_components.contatore_letture.distributors.edyna import coordinator as modulo
 from custom_components.contatore_letture.distributors.edyna import create_coordinator
-from custom_components.contatore_letture.distributors.edyna.api import EdynaApiError
-from custom_components.contatore_letture.distributors.edyna.auth import (
-    EdynaAuthError,
-    EdynaInvalidCredentials,
+from custom_components.contatore_letture.distributors.puf_common import coordinator as modulo
+from custom_components.contatore_letture.distributors.puf_common.api import PufApiError
+from custom_components.contatore_letture.distributors.puf_common.auth import (
+    PufAuthError,
+    PufInvalidCredentials,
 )
-from custom_components.contatore_letture.distributors.edyna.const import (
+from custom_components.contatore_letture.distributors.puf_common.const import (
     CONF_DATA_INSTALLAZIONE,
     CONF_ORARIO_RICHIESTA,
     CONF_PASSWORD,
@@ -81,7 +81,7 @@ def statistiche(monkeypatch):
     async def _ultima(hass, pod):
         return stato["ultima"]
 
-    async def _importa(hass, pod, ore):
+    async def _importa(hass, pod, ore, nome_distributore):
         stato["importate"].append((pod, ore))
 
     monkeypatch.setattr(modulo, "async_get_ultima_data_disponibile", _ultima)
@@ -96,7 +96,7 @@ def _api_finta(mesi: dict[tuple[int, int], dict[date, list]] | None = None, erro
 
     async def _curva(pod, anno, mese):
         if (anno, mese) == errore_il:
-            raise EdynaApiError("HTTP 500")
+            raise PufApiError("HTTP 500")
         return (mesi or {}).get((anno, mese), {})
 
     api.async_get_curva_mese = AsyncMock(side_effect=_curva)
@@ -115,14 +115,14 @@ class TestLogin:
     async def test_credenziali_invalide(self, hass, coordinator, monkeypatch):
         monkeypatch.setattr(
             coordinator._auth, "async_login",
-            AsyncMock(side_effect=EdynaInvalidCredentials("password errata")),
+            AsyncMock(side_effect=PufInvalidCredentials("password errata")),
         )
         with pytest.raises(ConfigEntryAuthFailed):
             await coordinator._async_login()
 
     async def test_errore_di_login_generico_e_update_failed(self, hass, coordinator, monkeypatch):
         monkeypatch.setattr(
-            coordinator._auth, "async_login", AsyncMock(side_effect=EdynaAuthError("rete"))
+            coordinator._auth, "async_login", AsyncMock(side_effect=PufAuthError("rete"))
         )
         with pytest.raises(UpdateFailed):
             await coordinator._async_login()

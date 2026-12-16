@@ -9,6 +9,8 @@ Flusso:
   5a. (kind="pcf", Duereti/Unareti) pcf_credentials -> pcf_add_pod (loop)
   5b. (kind="edistribuzione") edistribuzione_modalita -> caricamento
       manuale, accesso dal browser o login con password e OTP
+  5c. (kind="puf", Edyna/V-Reti) puf_user -> puf_pod, stessi step per
+      tutti i portali Terranova PUF, parametrizzati sul Portale del modulo
 
 Il flow e' UNA SOLA classe (nessuna multi-inheritance tra distributori):
 gli step del ramo "pcf" sono generici e dispatchano a runtime sul modulo
@@ -200,12 +202,12 @@ class ContatoreLettureConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._set_email: str | None = None
         self._set_password: str | None = None
         self._set_pods: list[dict] = []
-        # Stato del ramo Edyna
-        self._edyna_session = None
-        self._edyna_api = None
-        self._edyna_username: str | None = None
-        self._edyna_password: str | None = None
-        self._edyna_pods: list[dict] = []
+        # Stato del ramo PUF (Edyna, V-Reti)
+        self._puf_session = None
+        self._puf_api = None
+        self._puf_username: str | None = None
+        self._puf_password: str | None = None
+        self._puf_pods: list[dict] = []
 
     # ------------------------------------------------------------------
     # Wizard ARERA: regione -> provincia -> comune -> lookup
@@ -363,8 +365,8 @@ class ContatoreLettureConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return await self.async_step_ireti_user()
             if info["kind"] == "setdistribuzione":
                 return await self.async_step_setdistribuzione_user()
-            if info["kind"] == "edyna":
-                return await self.async_step_edyna_user()
+            if info["kind"] == "puf":
+                return await self.async_step_puf_user()
             return await self.async_step_edistribuzione_user()
 
         return self.async_show_form(
@@ -1440,69 +1442,83 @@ class ContatoreLettureConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
     # ------------------------------------------------------------------
-    # Ramo Edyna: login nome utente/password sul portale Terranova PUF
-    # (nessun OTP) -> POD scoperti dalla griglia Utenze. La sessione è un
-    # cookie, non un token: il client di navigazione resta in self._edyna_api
-    # finché il flow dura.
+    # Ramo PUF (Edyna, V-Reti): login nome utente/password sul portale
+    # Terranova PUF (nessun OTP) -> POD scoperti dalla griglia Utenze. Gli
+    # step sono gli stessi per tutti i distributori su quel portale,
+    # parametrizzati sul Portale del loro modulo (come i "pcf" su
+    # _pcf_module). La sessione è un cookie, non un token: il client di
+    # navigazione resta in self._puf_api finché il flow dura.
     # ------------------------------------------------------------------
 
-    def _nuova_sessione_edyna(self):
-        from .distributors.edyna.auth import nuovo_cookie_jar
+    def _puf_portale(self):
+        return DISTRIBUTOR_REGISTRY[self._distributor_key]["module"].PORTALE
+
+    def _puf_placeholders(self) -> dict[str, str]:
+        portale = self._puf_portale()
+        return {
+            "distributor": portale.nome,
+            "portale": portale.host.removeprefix("https://"),
+        }
+
+    def _nuova_sessione_puf(self):
+        from .distributors.puf_common.auth import nuovo_cookie_jar
 
         return async_create_clientsession(self.hass, cookie_jar=nuovo_cookie_jar())
 
-    async def _async_edyna_login(self, session, username: str, password: str):
+    async def _async_puf_login(self, session, username: str, password: str):
         """(pagina, None) se il login riesce, (None, chiave d'errore)
         altrimenti. Condiviso da onboarding e reauth."""
-        from .distributors.edyna.auth import (
-            EdynaAuthClient,
-            EdynaAuthError,
-            EdynaInvalidCredentials,
+        from .distributors.puf_common.auth import (
+            PufAuthClient,
+            PufAuthError,
+            PufInvalidCredentials,
         )
 
+        portale = self._puf_portale()
         try:
-            pagina = await EdynaAuthClient(session).async_login(username, password)
-        except EdynaInvalidCredentials:
+            pagina = await PufAuthClient(session, portale).async_login(username, password)
+        except PufInvalidCredentials:
             return None, "invalid_auth_username"
-        except EdynaAuthError:
-            _LOGGER.exception("Login Edyna fallito")
+        except PufAuthError:
+            _LOGGER.exception("Login %s fallito", portale.nome)
             return None, "cannot_connect"
         except Exception:  # noqa: BLE001 - vedi commento in edistribuzione_user
-            _LOGGER.exception("Errore imprevisto durante il login Edyna")
+            _LOGGER.exception("Errore imprevisto durante il login %s", portale.nome)
             return None, "cannot_connect"
         return pagina, None
 
-    async def async_step_edyna_user(self, user_input: dict[str, Any] | None = None):
-        from .distributors.edyna.api import EdynaApiClient
+    async def async_step_puf_user(self, user_input: dict[str, Any] | None = None):
+        from .distributors.puf_common.api import PufApiClient
 
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            if self._edyna_session is None:
-                self._edyna_session = self._nuova_sessione_edyna()
-            pagina, errore = await self._async_edyna_login(
-                self._edyna_session, user_input["username"], user_input["password"]
+            if self._puf_session is None:
+                self._puf_session = self._nuova_sessione_puf()
+            pagina, errore = await self._async_puf_login(
+                self._puf_session, user_input["username"], user_input["password"]
             )
             if errore:
                 errors["base"] = errore
             else:
-                self._edyna_username = user_input["username"]
-                self._edyna_password = user_input["password"]
-                self._edyna_api = EdynaApiClient(self._edyna_session, pagina)
-                return await self.async_step_edyna_pod()
+                self._puf_username = user_input["username"]
+                self._puf_password = user_input["password"]
+                self._puf_api = PufApiClient(self._puf_session, pagina, self._puf_portale())
+                return await self.async_step_puf_pod()
 
         return self.async_show_form(
-            step_id="edyna_user",
+            step_id="puf_user",
             data_schema=vol.Schema({
                 vol.Required("username"): str,
                 vol.Required("password"): str,
             }),
             errors=errors,
+            description_placeholders=self._puf_placeholders(),
         )
 
-    async def async_step_edyna_pod(self, user_input: dict[str, Any] | None = None):
-        from .distributors.edyna.api import EdynaApiError
-        from .distributors.edyna.const import (
+    async def async_step_puf_pod(self, user_input: dict[str, Any] | None = None):
+        from .distributors.puf_common.api import PufApiError
+        from .distributors.puf_common.const import (
             CONF_ORARIO_RICHIESTA,
             CONF_PASSWORD,
             CONF_PODS,
@@ -1510,31 +1526,38 @@ class ContatoreLettureConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             orario_casuale,
         )
 
-        if not self._edyna_pods:
+        portale = self._puf_portale()
+        if not self._puf_pods:
             try:
-                self._edyna_pods = await self._edyna_api.async_get_pod_account()
-            except EdynaApiError:
-                _LOGGER.exception("Errore nel recupero dei POD Edyna")
-                return self.async_abort(reason="edyna_pods_failed")
+                self._puf_pods = await self._puf_api.async_get_pod_account()
+            except PufApiError:
+                _LOGGER.exception("Errore nel recupero dei POD %s", portale.nome)
+                return self.async_abort(
+                    reason="puf_pods_failed", description_placeholders=self._puf_placeholders()
+                )
             except Exception:  # noqa: BLE001 - vedi commento in edistribuzione_user
-                _LOGGER.exception("Errore imprevisto nel recupero dei POD Edyna")
-                return self.async_abort(reason="edyna_pods_failed")
+                _LOGGER.exception("Errore imprevisto nel recupero dei POD %s", portale.nome)
+                return self.async_abort(
+                    reason="puf_pods_failed", description_placeholders=self._puf_placeholders()
+                )
 
-        pod_codes = [p["pod"] for p in self._edyna_pods]
+        pod_codes = [p["pod"] for p in self._puf_pods]
         if not pod_codes:
             # Account registrato ma senza forniture elettriche di prelievo
-            # (la situazione della cattura di login del 05/11/2026).
-            return self.async_abort(reason="no_edyna_pods")
+            # (la situazione delle catture di login di Edyna e V-Reti).
+            return self.async_abort(
+                reason="no_puf_pods", description_placeholders=self._puf_placeholders()
+            )
 
         def crea_entry(pods: list[str]):
             titolo = pods[0] if len(pods) == 1 else f"{len(pods)} POD"
             return self.async_create_entry(
-                title=f"Edyna ({titolo})",
+                title=f"{portale.nome} ({titolo})",
                 data={
-                    "distributor": "edyna",
+                    "distributor": self._distributor_key,
                     "comune": self._comune_name,
-                    CONF_USERNAME: self._edyna_username,
-                    CONF_PASSWORD: self._edyna_password,
+                    CONF_USERNAME: self._puf_username,
+                    CONF_PASSWORD: self._puf_password,
                     CONF_PODS: pods,
                 },
                 # Orario casuale per installazione, come gli altri distributori.
@@ -1548,37 +1571,42 @@ class ContatoreLettureConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             scelti = user_input[CONF_PODS]
             if not scelti:
                 return self.async_show_form(
-                    step_id="edyna_pod",
-                    data_schema=self._schema_edyna_pod(),
+                    step_id="puf_pod",
+                    data_schema=self._schema_puf_pod(),
                     errors={"pods": "nessun_pod_selezionato"},
+                    description_placeholders=self._puf_placeholders(),
                 )
             return crea_entry(scelti)
 
-        return self.async_show_form(step_id="edyna_pod", data_schema=self._schema_edyna_pod())
+        return self.async_show_form(
+            step_id="puf_pod",
+            data_schema=self._schema_puf_pod(),
+            description_placeholders=self._puf_placeholders(),
+        )
 
-    def _schema_edyna_pod(self) -> vol.Schema:
-        from .distributors.edyna.const import CONF_PODS
+    def _schema_puf_pod(self) -> vol.Schema:
+        from .distributors.puf_common.const import CONF_PODS
 
         opzioni = [
             {"value": p["pod"], "label": f"{p['pod']} ({p['nome']})" if p["nome"] else p["pod"]}
-            for p in self._edyna_pods
+            for p in self._puf_pods
         ]
         return vol.Schema({
-            vol.Required(CONF_PODS, default=[p["pod"] for p in self._edyna_pods]): selector.SelectSelector(
+            vol.Required(CONF_PODS, default=[p["pod"] for p in self._puf_pods]): selector.SelectSelector(
                 selector.SelectSelectorConfig(options=opzioni, multiple=True)
             )
         })
 
-    async def async_step_edyna_reauth_user(self, user_input: dict[str, Any] | None = None):
-        """Reauth Edyna: stesso login dell'onboarding, niente riselezione POD -
+    async def async_step_puf_reauth_user(self, user_input: dict[str, Any] | None = None):
+        """Reauth PUF: stesso login dell'onboarding, niente riselezione POD -
         aggiorna nome utente e password sulla entry esistente."""
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            from .distributors.edyna.const import CONF_PASSWORD, CONF_USERNAME
+            from .distributors.puf_common.const import CONF_PASSWORD, CONF_USERNAME
 
-            _, errore = await self._async_edyna_login(
-                self._nuova_sessione_edyna(), user_input["username"], user_input["password"]
+            _, errore = await self._async_puf_login(
+                self._nuova_sessione_puf(), user_input["username"], user_input["password"]
             )
             if errore:
                 errors["base"] = errore
@@ -1593,14 +1621,15 @@ class ContatoreLettureConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_abort(reason="reauth_successful")
 
         return self.async_show_form(
-            step_id="edyna_reauth_user",
+            step_id="puf_reauth_user",
             data_schema=vol.Schema({
                 vol.Required("username"): str,
                 vol.Required("password"): str,
             }),
             errors=errors,
             description_placeholders={
-                "pod_correnti": ", ".join(self._reauth_entry.data.get(CONF_PODS, []))
+                **self._puf_placeholders(),
+                "pod_correnti": ", ".join(self._reauth_entry.data.get(CONF_PODS, [])),
             },
         )
 
@@ -1827,8 +1856,8 @@ class ContatoreLettureConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             return await self.async_step_ireti_reauth_user()
         if kind == "setdistribuzione":
             return await self.async_step_setdistribuzione_reauth_user()
-        if kind == "edyna":
-            return await self.async_step_edyna_reauth_user()
+        if kind == "puf":
+            return await self.async_step_puf_reauth_user()
         return self.async_abort(reason="reauth_not_supported")
 
     async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None):

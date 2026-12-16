@@ -1,5 +1,5 @@
 """Sensore "Consumo ultimo giorno importato" dei distributori che lo leggono
-da coordinator.data["by_pod"][pod] (E-Distribuzione, Edyna, Ireti, SET
+da coordinator.data["by_pod"][pod] (E-Distribuzione, Edyna/V-Reti, Ireti, SET
 Distribuzione): stesso comportamento per tutti.
 
 Valore e giorno si aggiornano solo a un giro del coordinator con un dato
@@ -16,8 +16,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.contatore_letture.const import DOMAIN
 from custom_components.contatore_letture.distributors.edistribuzione import sensor as edist
-from custom_components.contatore_letture.distributors.edyna import sensor as edyna
 from custom_components.contatore_letture.distributors.ireti import sensor as ireti
+from custom_components.contatore_letture.distributors.puf_common import sensor as puf
 from custom_components.contatore_letture.distributors.setdistribuzione import sensor as setd
 
 POD = "IT001E00000009"
@@ -28,11 +28,11 @@ SENSORI = pytest.mark.parametrize(
     "modulo, classe",
     [
         (edist, "EdistribuzioneConsumoGiornoSensor"),
-        (edyna, "EdynaConsumoGiornoSensor"),
+        (puf, "PufConsumoGiornoSensor"),
         (ireti, "IretiConsumoGiornoSensor"),
         (setd, "SetDistribuzioneConsumoGiornoSensor"),
     ],
-    ids=["edistribuzione", "edyna", "ireti", "setdistribuzione"],
+    ids=["edistribuzione", "puf", "ireti", "setdistribuzione"],
 )
 
 
@@ -41,6 +41,7 @@ def _sensore(modulo, classe, dati_pod):
         data={"by_pod": {POD: dati_pod}} if dati_pod is not None else None,
         pods=[POD],
         entry=None,
+        portale=SimpleNamespace(nome="Edyna"),
     )
     entry = MockConfigEntry(domain=DOMAIN, data={"pods": [POD]}, title="x")
     return getattr(modulo, classe)(coord, entry, POD), coord

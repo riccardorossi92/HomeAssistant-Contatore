@@ -48,7 +48,8 @@ def test_collega_al_padre_ripiega_su_via_device_senza_id():
 
 
 @pytest.mark.parametrize(
-    "distributore", ["areti", "edistribuzione", "edyna", "ireti", "pcf_common", "setdistribuzione"]
+    "distributore",
+    ["areti", "edistribuzione", "ireti", "pcf_common", "puf_common", "setdistribuzione"],
 )
 def test_device_info_sono_dizionari_normali(distributore):
     """Non DeviceInfo: usarlo come dizionario e' deprecato da HA 2026.12."""
@@ -56,7 +57,7 @@ def test_device_info_sono_dizionari_normali(distributore):
         f"custom_components.contatore_letture.distributors.{distributore}.sensor"
     )
     entry = SimpleNamespace(entry_id="abc", title="Titolo")
-    nome = ("Nome",) if distributore == "pcf_common" else ()
+    nome = ("Nome",) if distributore in ("pcf_common", "puf_common") else ()
 
     assert type(modulo._device_info_account(entry, *nome)) is dict
     assert type(modulo._device_info_pod(entry, "IT001", *nome, "id-padre")) is dict

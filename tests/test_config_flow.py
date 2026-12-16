@@ -25,7 +25,14 @@ from custom_components.contatore_letture.const import (
     CONF_SECRET_ID,
     DOMAIN,
 )
-from custom_components.contatore_letture.distributors import duereti, retipiu, revv, unareti
+from custom_components.contatore_letture.distributors import (
+    duereti,
+    edyna,
+    retipiu,
+    revv,
+    unareti,
+    vreti,
+)
 from custom_components.contatore_letture.distributors.edistribuzione import (
     api as edist_api,
 )
@@ -49,15 +56,6 @@ from custom_components.contatore_letture.distributors.edistribuzione.const impor
     CONF_ORARIO_RICHIESTA,
     CONF_REFRESH_TOKEN,
 )
-from custom_components.contatore_letture.distributors.edyna import api as edyna_api
-from custom_components.contatore_letture.distributors.edyna import auth as edyna_auth
-from custom_components.contatore_letture.distributors.edyna.auth import EdynaInvalidCredentials
-from custom_components.contatore_letture.distributors.edyna.const import (
-    CONF_PASSWORD as EDYNA_CONF_PASSWORD,
-)
-from custom_components.contatore_letture.distributors.edyna.const import (
-    CONF_USERNAME as EDYNA_CONF_USERNAME,
-)
 from custom_components.contatore_letture.distributors.ireti import api as ireti_api
 from custom_components.contatore_letture.distributors.ireti import auth as ireti_auth
 from custom_components.contatore_letture.distributors.ireti.auth import (
@@ -73,6 +71,15 @@ from custom_components.contatore_letture.distributors.pcf_common.const import (
     CONF_PENDING_DATA_A,
     CONF_PENDING_DATA_DA,
     CONF_PENDING_TICKET,
+)
+from custom_components.contatore_letture.distributors.puf_common import api as puf_api
+from custom_components.contatore_letture.distributors.puf_common import auth as puf_auth
+from custom_components.contatore_letture.distributors.puf_common.auth import PufInvalidCredentials
+from custom_components.contatore_letture.distributors.puf_common.const import (
+    CONF_PASSWORD as PUF_CONF_PASSWORD,
+)
+from custom_components.contatore_letture.distributors.puf_common.const import (
+    CONF_USERNAME as PUF_CONF_USERNAME,
 )
 from custom_components.contatore_letture.distributors.setdistribuzione import api as set_api
 from custom_components.contatore_letture.distributors.setdistribuzione import auth as set_auth
@@ -1011,43 +1018,50 @@ async def test_set_opzioni_non_supportate(hass):
     assert res["reason"] == "options_not_supported"
 
 
-# --- ramo Edyna (login nome utente/password su portale Terranova PUF -> POD dalle Utenze) ---
+# --- ramo PUF (Edyna, V-Reti: login nome utente/password su portale Terranova PUF
+# -> POD dalle Utenze) ---
 
-EDYNA_POD_1 = {"pod": "IT000E00000001", "nome": "Attivo"}
-EDYNA_POD_2 = {"pod": "IT000E00000003", "nome": ""}
+PUF_POD_1 = {"pod": "IT000E00000001", "nome": "Attivo"}
+PUF_POD_2 = {"pod": "IT000E00000003", "nome": ""}
 
 
 @pytest.fixture
-def edyna_mocks(monkeypatch):
-    """Sostituisce EdynaAuthClient / EdynaApiClient e le sessioni aiohttp.
+def puf_mocks(monkeypatch):
+    """Sostituisce PufAuthClient / PufApiClient e le sessioni aiohttp.
     Default: login ok, un solo POD sull'account."""
     auth = Mock()
     auth.async_login = AsyncMock(return_value=Mock())
 
     api = Mock()
-    api.async_get_pod_account = AsyncMock(return_value=[EDYNA_POD_1])
+    api.async_get_pod_account = AsyncMock(return_value=[PUF_POD_1])
 
-    monkeypatch.setattr(edyna_auth, "EdynaAuthClient", Mock(return_value=auth))
-    monkeypatch.setattr(edyna_api, "EdynaApiClient", Mock(return_value=api))
+    auth_client = Mock(return_value=auth)
+    api_client = Mock(return_value=api)
+    monkeypatch.setattr(puf_auth, "PufAuthClient", auth_client)
+    monkeypatch.setattr(puf_api, "PufApiClient", api_client)
     monkeypatch.setattr(cf, "async_create_clientsession", lambda *a, **k: Mock())
-    return SimpleNamespace(auth=auth, api=api)
+    return SimpleNamespace(auth=auth, api=api, auth_client=auth_client, api_client=api_client)
 
 
-async def _fino_a_edyna_user(hass):
+async def _fino_a_puf_user(hass, distributore: str = "edyna"):
     res = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
     res = await hass.config_entries.flow.async_configure(res["flow_id"], {"regione": "Lombardia"})
     res = await hass.config_entries.flow.async_configure(res["flow_id"], {"provincia": "Milano"})
     res = await hass.config_entries.flow.async_configure(res["flow_id"], {"comune": "Vimodrone"})
     res = await hass.config_entries.flow.async_configure(
-        res["flow_id"], {"distributor": "edyna"}
+        res["flow_id"], {"distributor": distributore}
     )
     return await hass.config_entries.flow.async_configure(res["flow_id"], {})
 
 
-async def test_edyna_credenziali_non_valide(hass, _arera_sconosciuto, edyna_mocks):
-    edyna_mocks.auth.async_login.side_effect = EdynaInvalidCredentials("no")
-    res = await _fino_a_edyna_user(hass)
-    assert res["step_id"] == "edyna_user"
+async def test_puf_credenziali_non_valide(hass, _arera_sconosciuto, puf_mocks):
+    puf_mocks.auth.async_login.side_effect = PufInvalidCredentials("no")
+    res = await _fino_a_puf_user(hass)
+    assert res["step_id"] == "puf_user"
+    assert res["description_placeholders"] == {
+        "distributor": "Edyna",
+        "portale": "portaledistributore.edyna.net",
+    }
     res = await hass.config_entries.flow.async_configure(
         res["flow_id"], {"username": "mario", "password": "sbagliata"}
     )
@@ -1055,48 +1069,69 @@ async def test_edyna_credenziali_non_valide(hass, _arera_sconosciuto, edyna_mock
     assert res["errors"] == {"base": "invalid_auth_username"}
 
 
-async def test_edyna_un_solo_pod_crea_entry_subito(hass, _arera_sconosciuto, edyna_mocks):
-    res = await _fino_a_edyna_user(hass)
+async def test_puf_un_solo_pod_crea_entry_subito(hass, _arera_sconosciuto, puf_mocks):
+    res = await _fino_a_puf_user(hass)
     res = await hass.config_entries.flow.async_configure(
         res["flow_id"], {"username": "mario", "password": "x"}
     )
     assert res["type"] == FlowResultType.CREATE_ENTRY
     assert res["title"] == "Edyna (IT000E00000001)"
     assert res["data"]["distributor"] == "edyna"
-    assert res["data"][EDYNA_CONF_USERNAME] == "mario"
-    assert res["data"][EDYNA_CONF_PASSWORD] == "x"
+    assert res["data"][PUF_CONF_USERNAME] == "mario"
+    assert res["data"][PUF_CONF_PASSWORD] == "x"
     assert res["data"][CONF_PODS] == ["IT000E00000001"]
     # Orario casuale per installazione.
     assert "06:00" <= res["options"]["orario_richiesta"] <= "22:00"
+    # Login e navigazione sul portale di Edyna.
+    assert puf_mocks.auth_client.call_args.args[1] is edyna.PORTALE
+    assert puf_mocks.api_client.call_args.args[2] is edyna.PORTALE
 
 
-async def test_edyna_account_senza_forniture_abortisce(hass, _arera_sconosciuto, edyna_mocks):
-    edyna_mocks.api.async_get_pod_account.return_value = []
-    res = await _fino_a_edyna_user(hass)
+async def test_puf_vreti_usa_il_suo_portale(hass, _arera_sconosciuto, puf_mocks):
+    res = await _fino_a_puf_user(hass, "vreti")
+    assert res["step_id"] == "puf_user"
+    assert res["description_placeholders"] == {
+        "distributor": "V-Reti",
+        "portale": "snc.v-reti.it",
+    }
+    res = await hass.config_entries.flow.async_configure(
+        res["flow_id"], {"username": "mario", "password": "x"}
+    )
+    assert res["type"] == FlowResultType.CREATE_ENTRY
+    assert res["title"] == "V-Reti (IT000E00000001)"
+    assert res["data"]["distributor"] == "vreti"
+    assert puf_mocks.auth_client.call_args.args[1] is vreti.PORTALE
+    assert puf_mocks.api_client.call_args.args[2] is vreti.PORTALE
+
+
+async def test_puf_account_senza_forniture_abortisce(hass, _arera_sconosciuto, puf_mocks):
+    puf_mocks.api.async_get_pod_account.return_value = []
+    res = await _fino_a_puf_user(hass, "vreti")
     res = await hass.config_entries.flow.async_configure(
         res["flow_id"], {"username": "mario", "password": "x"}
     )
     assert res["type"] == FlowResultType.ABORT
-    assert res["reason"] == "no_edyna_pods"
+    assert res["reason"] == "no_puf_pods"
+    assert res["description_placeholders"]["portale"] == "snc.v-reti.it"
 
 
-async def test_edyna_recupero_pod_fallito_abortisce(hass, _arera_sconosciuto, edyna_mocks):
-    edyna_mocks.api.async_get_pod_account.side_effect = RuntimeError("boom")
-    res = await _fino_a_edyna_user(hass)
+async def test_puf_recupero_pod_fallito_abortisce(hass, _arera_sconosciuto, puf_mocks):
+    puf_mocks.api.async_get_pod_account.side_effect = RuntimeError("boom")
+    res = await _fino_a_puf_user(hass)
     res = await hass.config_entries.flow.async_configure(
         res["flow_id"], {"username": "mario", "password": "x"}
     )
     assert res["type"] == FlowResultType.ABORT
-    assert res["reason"] == "edyna_pods_failed"
+    assert res["reason"] == "puf_pods_failed"
 
 
-async def test_edyna_piu_pod_si_scelgono(hass, _arera_sconosciuto, edyna_mocks):
-    edyna_mocks.api.async_get_pod_account.return_value = [EDYNA_POD_1, EDYNA_POD_2]
-    res = await _fino_a_edyna_user(hass)
+async def test_puf_piu_pod_si_scelgono(hass, _arera_sconosciuto, puf_mocks):
+    puf_mocks.api.async_get_pod_account.return_value = [PUF_POD_1, PUF_POD_2]
+    res = await _fino_a_puf_user(hass)
     res = await hass.config_entries.flow.async_configure(
         res["flow_id"], {"username": "mario", "password": "x"}
     )
-    assert res["step_id"] == "edyna_pod"
+    assert res["step_id"] == "puf_pod"
     res = await hass.config_entries.flow.async_configure(
         res["flow_id"], {CONF_PODS: ["IT000E00000003"]}
     )
@@ -1104,13 +1139,13 @@ async def test_edyna_piu_pod_si_scelgono(hass, _arera_sconosciuto, edyna_mocks):
     assert res["data"][CONF_PODS] == ["IT000E00000003"]
 
 
-def _entry_edyna(hass):
+def _entry_puf(hass, distributore: str = "edyna"):
     entry = MockConfigEntry(
         domain=DOMAIN,
         data={
-            "distributor": "edyna",
-            EDYNA_CONF_USERNAME: "mario",
-            EDYNA_CONF_PASSWORD: "vecchia",
+            "distributor": distributore,
+            PUF_CONF_USERNAME: "mario",
+            PUF_CONF_PASSWORD: "vecchia",
             CONF_PODS: ["IT000E00000001"],
         },
     )
@@ -1118,25 +1153,26 @@ def _entry_edyna(hass):
     return entry
 
 
-async def test_edyna_reauth_aggiorna_credenziali(hass, edyna_mocks):
-    entry = _entry_edyna(hass)
+@pytest.mark.parametrize("distributore", ["edyna", "vreti"])
+async def test_puf_reauth_aggiorna_credenziali(hass, puf_mocks, distributore):
+    entry = _entry_puf(hass, distributore)
     res = await hass.config_entries.flow.async_init(
         DOMAIN,
         context={"source": "reauth", "entry_id": entry.entry_id},
         data=entry.data,
     )
-    assert res["step_id"] == "edyna_reauth_user"
+    assert res["step_id"] == "puf_reauth_user"
     res = await hass.config_entries.flow.async_configure(
         res["flow_id"], {"username": "mario", "password": "nuova"}
     )
     assert res["type"] == FlowResultType.ABORT
     assert res["reason"] == "reauth_successful"
-    assert entry.data[EDYNA_CONF_PASSWORD] == "nuova"
+    assert entry.data[PUF_CONF_PASSWORD] == "nuova"
 
 
-async def test_edyna_reauth_credenziali_non_valide(hass, edyna_mocks):
-    entry = _entry_edyna(hass)
-    edyna_mocks.auth.async_login.side_effect = EdynaInvalidCredentials("no")
+async def test_puf_reauth_credenziali_non_valide(hass, puf_mocks):
+    entry = _entry_puf(hass)
+    puf_mocks.auth.async_login.side_effect = PufInvalidCredentials("no")
     res = await hass.config_entries.flow.async_init(
         DOMAIN,
         context={"source": "reauth", "entry_id": entry.entry_id},
@@ -1149,8 +1185,8 @@ async def test_edyna_reauth_credenziali_non_valide(hass, edyna_mocks):
     assert res["errors"] == {"base": "invalid_auth_username"}
 
 
-async def test_edyna_opzioni_non_supportate(hass):
-    entry = _entry_edyna(hass)
+async def test_puf_opzioni_non_supportate(hass):
+    entry = _entry_puf(hass)
     res = await hass.config_entries.options.async_init(entry.entry_id)
     assert res["type"] == FlowResultType.ABORT
     assert res["reason"] == "options_not_supported"

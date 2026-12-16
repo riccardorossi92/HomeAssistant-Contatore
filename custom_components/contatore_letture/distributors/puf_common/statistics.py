@@ -1,4 +1,4 @@
-"""Import della curva oraria Edyna come external statistics.
+"""Import della curva oraria del portale PUF come external statistics.
 
 Il portale mostra, per mese, una riga per giorno con 25 colonne "Ora 1 ...
 Ora 25" in kWh (3 decimali, virgola). Le etichette sono fisse (Ora 1 = 00-01
@@ -72,7 +72,7 @@ def ore_del_giorno(valori: list[float | None], giorno: date) -> dict[datetime, f
     completo e coerente (vedi docstring del modulo)."""
     if len(valori) != COLONNE_ORARIE:
         _LOGGER.warning(
-            "Consumi Edyna del %s: %d colonne ricevute, attese %d - giorno non importato "
+            "Consumi del %s: %d colonne ricevute, attese %d - giorno non importato "
             "(schema cambiato?)",
             giorno, len(valori), COLONNE_ORARIE,
         )
@@ -87,14 +87,14 @@ def ore_del_giorno(valori: list[float | None], giorno: date) -> dict[datetime, f
             # Colonna che quel giorno non dovrebbe contenere nulla.
             if valore not in (None, 0.0):
                 _LOGGER.warning(
-                    "Consumi Edyna del %s: la colonna %d vale %s ma in un giorno da %d ore "
+                    "Consumi del %s: la colonna %d vale %s ma in un giorno da %d ore "
                     "dovrebbe essere vuota - giorno non importato",
                     giorno, indice + 1, valore, attese,
                 )
                 return None
             continue
         if valore is None or valore < 0:
-            _LOGGER.debug("Consumi Edyna del %s: colonna %d senza valore valido", giorno, indice + 1)
+            _LOGGER.debug("Consumi del %s: colonna %d senza valore valido", giorno, indice + 1)
             return None
         ore[mezzanotte + trascorse * _UN_ORA] = valore
 
@@ -106,7 +106,7 @@ def ore_del_giorno(valori: list[float | None], giorno: date) -> dict[datetime, f
 
 
 async def async_import_ore(
-    hass: HomeAssistant, pod: str, nuove_ore: dict[datetime, float]
+    hass: HomeAssistant, pod: str, nuove_ore: dict[datetime, float], nome_distributore: str
 ) -> date | None:
     """Scrive le ore nelle external statistics del POD, con la stessa
     fusione/ricalcolo delle somme degli altri distributori (vedi
@@ -115,7 +115,7 @@ async def async_import_ore(
     if not nuove_ore:
         return None
     return await async_scrivi_serie_oraria(
-        hass, pod, sanitize_statistic_id(pod), f"Edyna {pod}", nuove_ore
+        hass, pod, sanitize_statistic_id(pod), f"{nome_distributore} {pod}", nuove_ore
     )
 
 

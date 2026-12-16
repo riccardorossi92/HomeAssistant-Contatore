@@ -20,7 +20,7 @@ dell'endpoint di misura, mancante da un account come il mio, senza POD
 associati. Lo stesso per **SET Distribuzione** (cattura del 13/10/2026
 da un account con POD attivo). Per i distributori ancora in questa fase (login/anagrafica
 verificati, consumi da confermare — Deval,
-V-Reti, AcegasApsAmga alla data di questa nota) vedi le rispettive schede
+DEA, AcegasApsAmga alla data di questa nota) vedi le rispettive schede
 in [`documentation/protocols/`](documentation/protocols/), o il README
 (sezione "Cercasi contributori").
 
@@ -68,6 +68,19 @@ riusano le stesse chiavi), `sensor.py` dispatcher, i servizi
 comportamento diverso da Duereti/Unareti (endpoint diverso, quirk
 specifico) — altrimenti la copertura esistente su `pcf_common/` vale
 già anche per lui, dato che la logica è condivisa.
+
+**Stesso discorso per il portale Terranova PUF** (Edyna, V-Reti, e
+potenzialmente Deval/DEA — vedi
+[`documentation/protocols/terranova-puf.md`](documentation/protocols/terranova-puf.md)):
+la logica vive in `distributors/puf_common/`, ogni distributore è un modulo
+sottile sul modello di `distributors/vreti.py` (`DISPLAY_NAME`, `PIVA`,
+`PORTALE` con host e percorso `/<radice>/<app>/it-IT/<token>`,
+`REQUIRED_INFO`, `create_coordinator`, `build_sensor_entities`) più una
+entry in `DISTRIBUTOR_REGISTRY` con `"kind": "puf"`. Gli step `puf_*` di
+`config_flow.py` e le loro traduzioni sono già generici (`{distributor}`,
+`{portale}`). Prima di aggiungerlo, prova la catena con
+`scripts/verify_puf_login.py`: aggiungi il nuovo nome a `DISTRIBUTORI` nello
+script.
 
 ### B. Protocollo completamente nuovo (come E-Distribuzione)
 
@@ -173,6 +186,11 @@ con fixture basate su payload **reali**, non inventati, dove possibile).
   molto più veloce che passare dalla UI di Home Assistant, e l'unico modo
   per sapere se un cambiamento lato Enel ha rotto qualcosa (è già successo
   più volte, vedi `documentation/protocols/edistribuzione-protocol.md`).
+- **Cambi ai portali PUF (Edyna, V-Reti)**: se riguardano un solo
+  distributore vanno nel suo modulo sottile, altrimenti in
+  `distributors/puf_common/`. Se tocchi login, navigazione o parsing,
+  verifica con `scripts/verify_puf_login.py` sui distributori di cui hai un
+  account, e dillo nel commento se l'hai provato su uno solo.
 - **Cambi ad Areti**: quasi tutto vive in `distributors/areti/`. Se tocchi
   `auth.py` (login) o il parsing delle risposte Aura, verifica con
   `scripts/verify_areti_login.py` prima di aprire una PR — più veloce

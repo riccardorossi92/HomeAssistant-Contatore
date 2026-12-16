@@ -1,11 +1,13 @@
-"""Costanti del protocollo Edyna (portaledistributore.edyna.net, Alto Adige).
+"""Costanti del protocollo Terranova PUF, condivise da tutti i distributori
+che usano quel portale (Edyna, V-Reti): vedi
+documentation/protocols/terranova-puf.md.
 
-Portale Terranova PUF (ASP.NET WebForms, nessun JSON): login e curve orarie
-verificati su due catture reali del 05/11/2026 - il login da un account di
-prova senza POD, le curve da un account con un POD attivo. Quello che NON è
-stato catturato (la catena di postback tra Utenze e la curva) è ricostruito
-dagli identificativi dei controlli: vedi documentation/protocols/edyna-protocol.md,
-sezione "Cosa manca".
+Portale ASP.NET WebForms, nessun JSON. Login e curve orarie verificati su
+catture reali di Edyna (05/11/2026) e su una prova dal vivo su V-Reti
+(16/12/2026, scripts/verify_puf_login.py): stessi nomi dei controlli, stessa
+catena Utenze -> Curve -> anno -> mese. Cambiano soltanto host e percorso
+(radice, app e token), raccolti in Portale e definiti dal modulo sottile di ogni
+distributore (distributors/edyna.py, distributors/vreti.py).
 
 DOMAIN NON sta qui: è unificato a livello di contatore_letture (vedi
 il const.py principale), stesso principio degli altri distributori.
@@ -14,21 +16,37 @@ from __future__ import annotations
 
 import random
 from collections.abc import Mapping
+from dataclasses import dataclass
 from datetime import time
 from typing import Any
 
-# --- Portale ------------------------------------------------------------------
-PORTALE_URL = "https://portaledistributore.edyna.net"
-# Il token "dD4" è fisso per l'istanza (stesso valore in tutte le catture e nei
-# path del tema), non una sessione.
-BASE_PAGINE = f"{PORTALE_URL}/EIPPUF/EIPPUF/it-IT/dD4/Page"
-SINGLE_URL = f"{BASE_PAGINE}/Single.tws"
-SINGLE_PATH = "/EIPPUF/EIPPUF/it-IT/dD4/Page/Single.tws"
-LOGIN_URL = f"{BASE_PAGINE}/Login.tws"
 
-DISPLAY_NAME = "Edyna"
-# Confermata via query ARERA live (comuni di Bolzano e Salorno, 05/11/2026).
-PIVA = "02689370217"
+# --- Portale ------------------------------------------------------------------
+@dataclass(frozen=True)
+class Portale:
+    """Un'istanza del portale PUF: le pagine stanno sotto {host}{percorso}/Page/.
+
+    percorso è /<radice>/<app>/it-IT/<token>: radice e app cambiano da un
+    distributore all'altro (/EIPPUF/EIPPUF per Edyna, /EPUF/PUF per V-Reti), il
+    token è fisso per l'istanza (stesso valore in tutte le catture e nei path
+    del tema), non una sessione."""
+
+    nome: str
+    host: str
+    percorso: str
+
+    @property
+    def single_path(self) -> str:
+        return f"{self.percorso}/Page/Single.tws"
+
+    @property
+    def single_url(self) -> str:
+        return f"{self.host}{self.single_path}"
+
+    @property
+    def login_url(self) -> str:
+        return f"{self.host}{self.percorso}/Page/Login.tws"
+
 
 CONF_USERNAME = "username"
 CONF_PASSWORD = "password"

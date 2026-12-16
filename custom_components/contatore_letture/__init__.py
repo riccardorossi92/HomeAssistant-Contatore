@@ -32,9 +32,9 @@ from .distributors import DISTRIBUTOR_REGISTRY
 from .distributors.areti.coordinator import AretiCoordinator
 from .distributors.edistribuzione.coordinator import EdistribuzioneCoordinator
 from .distributors.edistribuzione.manuale import EdistribuzioneManuale, e_manuale
-from .distributors.edyna.coordinator import EdynaCoordinator
 from .distributors.ireti.coordinator import IretiCoordinator
 from .distributors.pcf_common.coordinator import PcfCoordinator
+from .distributors.puf_common.coordinator import PufCoordinator
 from .distributors.setdistribuzione.coordinator import SetDistribuzioneCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -48,7 +48,7 @@ _COORDINATOR_CON_POD = (
     AretiCoordinator,
     IretiCoordinator,
     SetDistribuzioneCoordinator,
-    EdynaCoordinator,
+    PufCoordinator,
 )
 
 SERVICE_RECUPERA_TICKET = "recupera_ticket"
@@ -106,7 +106,7 @@ def _risolvi_coordinator_e_pod_da_device(hass: HomeAssistant, device_id: str):
 
     Gli identifiers dei device sono sempre (DOMAIN, f"{entry_id}_{pod}")
     per i dispositivi per-POD (pcf_common, edistribuzione, areti, ireti,
-    setdistribuzione ed edyna, stesso formato in tutti - vedi rispettivi sensor.py),
+    setdistribuzione e puf_common, stesso formato in tutti - vedi i sensor.py),
     o (DOMAIN, entry_id)
     per il dispositivo "account" di pcf_common (senza POD specifico: il
     recupero PCF vale sempre per l'intera configurazione insieme).
@@ -224,8 +224,8 @@ async def _async_primo_aggiornamento(
     il coordinator riprova al giro successivo.
 
     sempre_in_background: il primo aggiornamento parte in background anche a
-    HA gia' avviato. Lo usa Edyna, il cui portale e' cosi' lento (oltre 100 s
-    per una singola richiesta, qualche minuto per un primo ciclo) che
+    HA gia' avviato. Lo usano i portali PUF (Edyna, V-Reti), cosi' lenti
+    (oltre 100 s per una singola richiesta, qualche minuto per un primo ciclo) che
     attenderlo terrebbe fermo il config flow e il setup della entry.
     """
 
@@ -321,7 +321,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await _async_primo_aggiornamento(hass, entry, coordinator, info["display_name"])
         return True
 
-    if info["kind"] in ("ireti", "setdistribuzione", "edyna"):
+    if info["kind"] in ("ireti", "setdistribuzione", "puf"):
         coordinator = modulo.create_coordinator(hass, entry)
         hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
         await _async_registra_servizi(hass)
@@ -337,7 +337,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             entry,
             coordinator,
             info["display_name"],
-            sempre_in_background=info["kind"] == "edyna",
+            sempre_in_background=info["kind"] == "puf",
         )
         return True
 

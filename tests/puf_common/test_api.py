@@ -1,4 +1,4 @@
-"""Test di distributors/edyna/api.py: la catena di postback Utenze -> Curve ->
+"""Test di distributors/puf_common/api.py: la catena di postback Utenze -> Curve ->
 mese, su un portale finto che risponde con le pagine anonimizzate di
 dati_reali.py in base al __EVENTTARGET. Nessuna chiamata di rete reale.
 
@@ -14,9 +14,10 @@ from datetime import date
 import aiohttp
 import pytest
 
-from custom_components.contatore_letture.distributors.edyna import api as modulo
-from custom_components.contatore_letture.distributors.edyna import parse as p
-from custom_components.contatore_letture.distributors.edyna.const import SECOND_POSTBACK
+from custom_components.contatore_letture.distributors.edyna import PORTALE
+from custom_components.contatore_letture.distributors.puf_common import api as modulo
+from custom_components.contatore_letture.distributors.puf_common import parse as p
+from custom_components.contatore_letture.distributors.puf_common.const import SECOND_POSTBACK
 
 from . import dati_reali as d
 
@@ -74,7 +75,7 @@ class PortaleFinto:
 
 def _client(percorsi, errore=None, griglia=d.GRIGLIA_UTENZE):
     sessione = PortaleFinto(percorsi, errore)
-    return modulo.EdynaApiClient(sessione, p.parse_html(d.pagina_home())), sessione
+    return modulo.PufApiClient(sessione, p.parse_html(d.pagina_home()), PORTALE), sessione
 
 
 def _percorsi_base(**extra):
@@ -121,14 +122,16 @@ class TestPodDellAccount:
         api, sessione = _client(
             _percorsi_base(**{TARGET_UTENZE: d.pagina_home(2), SECOND_POSTBACK: d.pagina_home(3)})
         )
-        with pytest.raises(modulo.EdynaApiError, match="Utenze"):
+        with pytest.raises(modulo.PufApiError, match="Utenze"):
             await api.async_get_pod_account()
         assert sessione.target == [TARGET_UTENZE, SECOND_POSTBACK, SECOND_POSTBACK]
 
     async def test_senza_voce_di_menu(self):
         sessione = PortaleFinto({})
-        api = modulo.EdynaApiClient(sessione, p.parse_html(d.pagina("<p>niente menu</p>")))
-        with pytest.raises(modulo.EdynaApiError, match="Utenze"):
+        api = modulo.PufApiClient(
+            sessione, p.parse_html(d.pagina("<p>niente menu</p>")), PORTALE
+        )
+        with pytest.raises(modulo.PufApiError, match="Utenze"):
             await api.async_get_pod_account()
 
 
@@ -181,7 +184,7 @@ class TestCurvaDelMese:
         api, _ = _client(
             _percorsi_base(**{TARGET_ANNO: d.pagina_curve(), SECOND_POSTBACK: d.pagina_curve()})
         )
-        with pytest.raises(modulo.EdynaApiError, match="Anno 2025"):
+        with pytest.raises(modulo.PufApiError, match="Anno 2025"):
             await api.async_get_curva_mese(d.POD, 2025, 10)
 
     async def test_mese_senza_valore_non_costa_richieste(self):
@@ -193,7 +196,7 @@ class TestCurvaDelMese:
         api, _ = _client(
             _percorsi_base(**{_target_mese(10): d.pagina_curve_orarie(mese="09/2026")})
         )
-        with pytest.raises(modulo.EdynaApiError, match="mese"):
+        with pytest.raises(modulo.PufApiError, match="mese"):
             await api.async_get_curva_mese(d.POD, 2026, 10)
 
     async def test_il_portale_restituisce_un_altro_pod(self):
@@ -201,17 +204,17 @@ class TestCurvaDelMese:
         api, _ = _client(
             _percorsi_base(**{_target_mese(10): d.pagina_curve_orarie(intestazione_orarie=altra)})
         )
-        with pytest.raises(modulo.EdynaApiError, match="altro POD"):
+        with pytest.raises(modulo.PufApiError, match="altro POD"):
             await api.async_get_curva_mese(d.POD, 2026, 10)
 
     async def test_pod_sconosciuto(self):
         api, _ = _client(_percorsi_base())
-        with pytest.raises(modulo.EdynaApiError, match="non risulta"):
+        with pytest.raises(modulo.PufApiError, match="non risulta"):
             await api.async_get_curva_mese("IT000E99999999", 2026, 10)
 
     async def test_pod_di_immissione_non_si_legge(self):
         api, _ = _client(_percorsi_base(**{TARGET_UTENZE: d.pagina_utenze(d.GRIGLIA_UTENZE_MULTI)}))
-        with pytest.raises(modulo.EdynaApiError, match="non risulta"):
+        with pytest.raises(modulo.PufApiError, match="non risulta"):
             await api.async_get_curva_mese(d.POD_IMMISSIONE, 2026, 10)
 
     async def test_secondo_pod_riapre_le_curve_dalla_sua_riga(self):
@@ -298,22 +301,22 @@ class TestPortaleLento:
 class TestErrori:
     async def test_sessione_scaduta(self):
         api, _ = _client(_percorsi_base(**{TARGET_CURVE_1: d.MODULO_LOGIN}))
-        with pytest.raises(modulo.EdynaSessionScaduta):
+        with pytest.raises(modulo.PufSessionScaduta):
             await api.async_get_curva_mese(d.POD, 2026, 10)
 
     async def test_http_500(self):
         api, _ = _client({})
-        with pytest.raises(modulo.EdynaApiError, match="HTTP 500"):
+        with pytest.raises(modulo.PufApiError, match="HTTP 500"):
             await api.async_get_pod_account()
 
     async def test_errore_di_rete(self):
         api, _ = _client({}, errore=aiohttp.ClientConnectionError("giù"))
-        with pytest.raises(modulo.EdynaApiError, match="trasporto"):
+        with pytest.raises(modulo.PufApiError, match="trasporto"):
             await api.async_get_pod_account()
 
     async def test_timeout(self):
         api, _ = _client({}, errore=TimeoutError())
-        with pytest.raises(modulo.EdynaApiError, match="Timeout"):
+        with pytest.raises(modulo.PufApiError, match="Timeout"):
             await api.async_get_pod_account()
 
     async def test_griglia_oraria_assente(self):
@@ -321,5 +324,5 @@ class TestErrori:
         api, _ = _client(
             _percorsi_base(**{_target_mese(10): d.pagina_curve(), SECOND_POSTBACK: d.pagina_curve()})
         )
-        with pytest.raises(modulo.EdynaApiError, match=r"Mese 10/2026"):
+        with pytest.raises(modulo.PufApiError, match=r"Mese 10/2026"):
             await api.async_get_curva_mese(d.POD, 2026, 10)

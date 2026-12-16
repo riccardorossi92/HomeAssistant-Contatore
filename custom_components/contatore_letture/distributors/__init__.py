@@ -14,9 +14,10 @@ dall'account come edistribuzione, finestra scorrevole invece di
 coda/cursore) - vedi distributors/ireti/. SET Distribuzione e' un quinto
 pacchetto (login Azure AD B2C con PKCE, nessun OTP, POD scoperti
 dall'account, coda giornaliera come edistribuzione) - vedi
-distributors/setdistribuzione/. Edyna e' un sesto pacchetto (portale Terranova
-PUF ASP.NET WebForms: login con nome utente e password, nessun OTP, dati letti
-dall'HTML a postback, un mese per volta) - vedi distributors/edyna/.
+distributors/setdistribuzione/. Edyna e V-Reti condividono una sesta
+libreria (puf_common: portale Terranova PUF ASP.NET WebForms, login con nome
+utente e password, nessun OTP, dati letti dall'HTML a postback, un mese per
+volta) ma restano moduli distinti (edyna.py, vreti.py), come i PCF.
 """
 from __future__ import annotations
 
@@ -30,6 +31,7 @@ from . import (
     revv,
     setdistribuzione,
     unareti,
+    vreti,
 )
 
 # "kind" distingue il tipo di flow che il distributore usa nel config flow:
@@ -41,8 +43,9 @@ from . import (
 # login username/password (nessun OTP) + POD scoperti dall'account (come
 # edistribuzione, non inseriti a mano come areti), "setdistribuzione" ha
 # login email/password su Azure AD B2C (nessun OTP) + POD scoperti
-# dall'account, come ireti. "edyna" ha login username/password sul portale
-# Terranova PUF (nessun OTP) + POD scoperti dalla griglia Utenze.
+# dall'account, come ireti. "puf" ha login username/password sul portale
+# Terranova PUF (nessun OTP) + POD scoperti dalla griglia Utenze, stesso
+# schema per tutti i distributori su quel portale (Edyna, V-Reti).
 DISTRIBUTOR_REGISTRY: dict[str, dict] = {
     "duereti": {
         "display_name": duereti.DISPLAY_NAME,
@@ -116,13 +119,16 @@ DISTRIBUTOR_REGISTRY: dict[str, dict] = {
     "edyna": {
         "display_name": edyna.DISPLAY_NAME,
         "piva": edyna.PIVA,
-        "kind": "edyna",
+        "kind": "puf",
         "module": edyna,
-        "required_info": [
-            "Nome utente (non l'email) e password del portale Edyna "
-            "(portaledistributore.edyna.net)",
-            "Almeno un POD elettrico di prelievo già associato al tuo account sul portale",
-        ],
+        "required_info": edyna.REQUIRED_INFO,
+    },
+    "vreti": {
+        "display_name": vreti.DISPLAY_NAME,
+        "piva": vreti.PIVA,
+        "kind": "puf",
+        "module": vreti,
+        "required_info": vreti.REQUIRED_INFO,
     },
 }
 

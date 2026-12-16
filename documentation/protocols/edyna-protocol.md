@@ -3,7 +3,8 @@
 **Edyna S.r.l.** (distributore dell'Alto Adige / Südtirol, gruppo
 Alperia, P.IVA `02689370217` confermata dalla ricerca ARERA per Bolzano e
 Salorno) — portale `portaledistributore.edyna.net`. **Supportato** da
-`distributors/edyna/`. Il login è verificato su una cattura (account di prova
+`distributors/edyna.py`, modulo sottile sulla libreria condivisa
+`distributors/puf_common/` (stesso codice di [V-Reti](v-reti-protocol.md)). Il login è verificato su una cattura (account di prova
 senza POD); l'intera catena Utenze → Curve → anno → mese su una seconda
 (account con POD, 05/11/2026), rigiocata contro il client vero con un
 portale finto che risponde con le pagine registrate. **Provato in un Home Assistant
