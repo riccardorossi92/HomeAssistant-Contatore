@@ -279,6 +279,31 @@ di procedere a vuoto.
 
 </details>
 
+<details>
+<summary><b>V-Reti (nome utente + password)</b></summary>
+
+Nessuna richiesta di abilitazione preventiva e **nessun OTP**: servono le
+credenziali del [Portale Utente V-Reti](https://snc.v-reti.it/), con
+l'**Identificativo** (è il nome utente, non l'indirizzo email) e la
+password. **Serve almeno un POD già associato al tuo account e validato dal
+distributore**: finché l'utenza è in attesa di validazione non compare tra
+le Utenze, e il wizard lo segnala invece di procedere a vuoto. I POD si
+scoprono automaticamente dall'account (solo le forniture elettriche di
+prelievo): se ce n'è più di uno potrai selezionarne uno o più.
+
+> [!WARNING]
+> V-Reti usa lo stesso portale di Edyna (Terranova PUF) e l'integrazione
+> lo legge con lo stesso codice. È stato provato da terminale su un
+> account reale (login, Utenze e un mese intero di curve, con lo stesso
+> totale mostrato dal portale), ma **non ancora in un Home Assistant
+> reale**. Anche questo portale è lento (fino a un minuto per un mese di
+> curve) e a volte risponde per ore con la tabella dei mesi vuota:
+> l'integrazione non avanza e riprova al giro successivo. Se la
+> configurazione o il primo import falliscono, apri una issue con il log
+> (livello debug per `custom_components.contatore_letture`).
+
+</details>
+
 ## Installazione
 
 ### Tramite HACS
@@ -315,9 +340,9 @@ distributore:
 | --- | :---: | :---: |
 | Duereti, Unareti, RetiPiù, Reti Valtellina Valchiavenna, Areti | sì | no (importano a mese chiuso, vedi sotto) |
 | E-Distribuzione | sì | sì |
-| Ireti, SET Distribuzione, Edyna | no | no (vedi sotto) |
+| Ireti, SET Distribuzione, Edyna, V-Reti | no | no (vedi sotto) |
 
-Per **Ireti**, **SET Distribuzione** ed **Edyna** le opzioni non hanno ancora nessuna
+Per **Ireti**, **SET Distribuzione**, **Edyna** e **V-Reti** le opzioni non hanno ancora nessuna
 voce: per cambiare i POD monitorati rimuovi l'integrazione e configurala
 di nuovo.
 
@@ -337,6 +362,7 @@ Ogni distributore pubblica i dati a modo suo, e l'integrazione si adatta:
 | E-Distribuzione | Il giorno precedente | Ogni giorno, a un orario scelto a caso tra le 16:00 e le 20:00 al momento della configurazione (diverso per ogni installazione, modificabile dalle opzioni) |
 | Ireti | Una curva a 15 minuti | Una volta al giorno, senza un orario fisso |
 | Edyna | Un mese per volta, un giorno per riga (da un giorno di ritardo; 11 giorni nella cattura del 05/11/2026, poi recuperati) | Dopo un orario scelto a caso tra le 06:00 e le 22:00 al momento della configurazione (diverso per ogni installazione, non modificabile dalle opzioni): una richiesta al giorno, poi un tentativo ogni ora finché manca solo il giorno precedente |
+| V-Reti | Un mese per volta, un giorno per riga (ritardo di pubblicazione non ancora osservato) | Come Edyna |
 | SET Distribuzione | Il giorno precedente, con il dettaglio orario (e i quarti d'ora) | Ogni sera, a un orario scelto a caso tra le 18:00 e le 22:00 al momento della configurazione (diverso per ogni installazione, non modificabile dalle opzioni) |
 
 **Mese solare chiuso** (Duereti, Unareti, RetiPiù, Reti Valtellina
@@ -378,10 +404,12 @@ riprovato nei giorni successivi, così non si creano buchi.
   storico anteriore si usa `recupera_storico`. Un problema nella sola
   riverifica viene segnalato nei log senza invalidare l'import ordinario.
 
-**Edyna** non ha una coda di giorni da riprovare: il portale mostra un
-mese per volta e il ritardo di pubblicazione non è fisso: nella cattura del
-05/11/2026 l'ultimo giorno disponibile aveva 11 giorni di ritardo, poi
-recuperati (dal 07/11 si vede il giorno prima). Dopo la prima richiesta
+**Edyna** e **V-Reti** (stesso portale) non hanno una coda di giorni da
+riprovare: il portale mostra un mese per volta e il ritardo di
+pubblicazione non è fisso: su Edyna, nella cattura del 05/11/2026,
+l'ultimo giorno disponibile aveva 11 giorni di ritardo, poi recuperati
+(dal 07/11 si vede il giorno prima); su V-Reti non è ancora stato
+osservato. Dopo la prima richiesta
 del giorno, se manca soltanto il giorno precedente l'integrazione
 ritenta ogni ora, fino a mezzanotte; con un arretrato più
 grande resta una richiesta al giorno. A ogni richiesta l'integrazione rilegge il mese dell'ultimo dato
@@ -409,7 +437,7 @@ già importati:
 
 | Entità | Cosa mostra | Distributori |
 |---|---|---|
-| Consumo mese corrente | Dal 1° del mese in corso | E-Distribuzione, Ireti, SET Distribuzione, Edyna |
+| Consumo mese corrente | Dal 1° del mese in corso | E-Distribuzione, Ireti, SET Distribuzione, Edyna, V-Reti |
 | Consumo mese precedente | L'intero mese di calendario prima di quello in corso | Tutti |
 | Consumo trimestre corrente | Dal 1° del trimestre solare in corso (gen-mar, apr-giu, lug-set, ott-dic) | Tutti |
 | Consumo anno corrente | Dal 1° gennaio | Tutti |
@@ -520,7 +548,7 @@ invece di giornaliera (vedi [Cosa fa una volta configurata](#cosa-fa-una-volta-c
 </details>
 
 <details>
-<summary><b>Entità esposte — Edyna</b></summary>
+<summary><b>Entità esposte — Edyna e V-Reti</b></summary>
 
 | Entità | Dispositivo | Cosa mostra |
 |---|---|---|
@@ -576,7 +604,7 @@ che attraversa e per ciascuno si importa il mese intero. Per Ireti
 blocchi da un mese circa, la dimensione dell'unica richiesta finora
 confermata su dati reali. Per SET Distribuzione (limite auto-imposto: 366
 giorni) si fa una richiesta per ogni giorno del periodo: un anno intero
-richiede qualche minuto. Per Edyna (limite auto-imposto: 36 mesi) si legge un
+richiede qualche minuto. Per Edyna e V-Reti (limite auto-imposto: 36 mesi) si legge un
 mese per volta, e ogni mese costa diverse richieste al portale.
 
 **`contatore_letture.recupera_ticket`** — solo Duereti/Unareti/RetiPiù/Reti
