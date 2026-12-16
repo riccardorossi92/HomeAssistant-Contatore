@@ -28,7 +28,7 @@ caso per caso.
 | Odoardo Zecca S.r.l. | Ortona (CH) | ramo distribuzione **ceduto a DEA nel 2023**: i suoi clienti stanno ora sul portale DEA |
 | RetiPiù (gruppo A2A) | elettricità: solo Seregno (MB), ~26.000 utenze; gas in molti comuni della Brianza | **nessun PUF Terranova**: l'area clienti è `areaclienti.retipiu.it/ClientiRPiuWeb`, stessa piattaforma "Portale Clienti Finali" di Unareti (`/ClientiWeb`) e Duereti (`/ClientiDueRetiWeb`) — **supportato** via `pcf_common` (`distributors/retipiu.py`), vedi sotto |
 | SIEC — Società per l'Illuminazione Elettrica in Chiavenna | Chiavenna e Prata Camportaccio (SO), ~8.000 utenze | portale clienti non trovato |
-| V-Reti | Verona, Vicenza, Grezzana | [v-reti-protocol.md](v-reti-protocol.md) — **supportato** (`distributors/vreti.py` su `puf_common`): catena completa provata dal vivo il 16/12/2026 con il codice di Edyna, senza modifiche |
+| V-Reti | Verona, Vicenza, Grezzana | [v-reti-protocol.md](v-reti-protocol.md) — **supportato** (`distributors/vreti.py` su `puf_common`): catena completa provata dal vivo il 16/12/2026 con il codice di Edyna, senza modifiche, poi in HA reale (v0.19.0) |
 
 In pratica, dei cinque nomi nuovi nessuno aggiunge per ora un PUF per
 clienti domestici: Zecca è confluita in DEA, RetiPiù usa un'altra

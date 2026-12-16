@@ -15,6 +15,8 @@ Cronologia:
   di prelievo (vedi [Prova dal vivo](#prova-dal-vivo-15-16122026)): il codice
   di Edyna, puntato sul portale V-Reti, ha percorso l'intera catena e letto un
   mese intero di curve orarie senza modifiche.
+- 16/12/2026: rilasciato in v0.19.0 e provato dal contributore in un Home
+  Assistant reale, con lo stesso account: a suo dire funziona correttamente.
 
 ## Quadro generale
 
@@ -140,9 +142,8 @@ di `puf_common`) e nel browser.
 
 ## Cosa manca
 
-1. Una prova in Home Assistant reale (finora solo da terminale).
-2. Conferma su altri account: un solo POD, una sola fornitura non domestica.
-3. Il giorno da 23 ore (cambio d'ora di marzo), non ancora osservato, come
+1. Conferma su altri account: un solo POD, una sola fornitura non domestica.
+2. Il giorno da 23 ore (cambio d'ora di marzo), non ancora osservato, come
    per Edyna.
 
 ## Come contribuire

@@ -29,7 +29,7 @@ Invece di dover sapere in anticipo quale distributore ti serve,
 | Ireti | Username + password | `recupera_storico` | Giorno da 25 ore (25/10/2026) da ricontrollare; POD di produzione non supportati |
 | SET Distribuzione | Email + password | `recupera_storico` | |
 | Edyna | Nome utente + password | `recupera_storico` | Giorno da 23 ore (cambio d'ora di marzo 2027) non ancora osservato; POD di produzione e immissione non supportati |
-| V-Reti | Nome utente ("Identificativo") + password | `recupera_storico` | Stesso codice di Edyna, provato da terminale su un mese reale ma non ancora in Home Assistant; la tabella delle curve del portale a volte resta vuota per ore |
+| V-Reti | Nome utente ("Identificativo") + password | `recupera_storico` | Provato in Home Assistant su un solo account (un POD non domestico); giorno da 23 ore non ancora osservato; la tabella delle curve del portale a volte resta vuota per ore |
 
 Per i comuni serviti da un distributore non ancora supportato, il wizard di
 configurazione permette comunque di selezionarlo manualmente se sai che è
@@ -277,9 +277,9 @@ procedere a vuoto.
 > un'API: l'integrazione lo naviga come un browser (login, Utenze, Curve,
 > mese) e legge le tabelle della pagina, con lo stesso codice per
 > entrambi. Edyna è verificato su catture reali e provato in un Home
-> Assistant reale; V-Reti è stato provato da terminale su un account reale
-> (login, Utenze e un mese intero di curve, con lo stesso totale mostrato
-> dal portale) ma **non ancora in un Home Assistant reale**. Il portale è
+> Assistant reale; V-Reti è stato provato su un account reale, prima da
+> terminale (un mese intero di curve, con lo stesso totale mostrato dal
+> portale) e poi in un Home Assistant reale con la v0.19.0. Il portale è
 > molto lento (alcune richieste superano i 100 secondi, e una tabella
 > delle curve vuota si richiede di nuovo; su V-Reti è rimasta vuota anche
 > per ore, e l'integrazione riprova al giro successivo): il primo import
