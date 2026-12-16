@@ -256,51 +256,37 @@ dal wizard invece di procedere a vuoto.
 </details>
 
 <details>
-<summary><b>Edyna (nome utente + password)</b></summary>
+<summary><b>Edyna / V-Reti (nome utente + password)</b></summary>
 
 Nessuna richiesta di abilitazione preventiva e **nessun OTP**: servono le
-credenziali del [portale Edyna](https://portaledistributore.edyna.net/),
-con il **nome utente** (non l'indirizzo email) e la password. I POD si
-scoprono automaticamente dall'account (solo le forniture elettriche di
-prelievo): se ce n'è più di uno potrai selezionarne uno o più. Un account
-registrato ma senza forniture associate viene segnalato dal wizard invece
-di procedere a vuoto.
+credenziali del portale del tuo distributore, con il **nome utente** (non
+l'indirizzo email) e la password:
+- Edyna: [portaledistributore.edyna.net](https://portaledistributore.edyna.net/)
+- V-Reti: [snc.v-reti.it](https://snc.v-reti.it/) (Portale Utente: il nome
+  utente si chiama **Identificativo**)
+
+I POD si scoprono automaticamente dall'account (solo le forniture
+elettriche di prelievo): se ce n'è più di uno potrai selezionarne uno o
+più. Su V-Reti un'utenza compare solo dopo la **validazione del
+distributore**. Un account senza forniture associate (o con l'utenza
+ancora in attesa di validazione) viene segnalato dal wizard invece di
+procedere a vuoto.
 
 > [!WARNING]
-> Il portale Edyna non ha un'API: l'integrazione lo naviga come un browser
-> (login, Utenze, Curve, mese) e legge le tabelle della pagina. Login e
-> formato dei dati sono verificati su catture reali e l'integrazione è stata
-> provata in un Home Assistant reale. Il portale è molto
-> lento (alcune richieste superano i 100 secondi e la prima risposta delle
-> curve è vuota, quindi si ripete): il primo import parte in background e
-> può richiedere alcuni minuti. Se la configurazione o il primo import falliscono, apri una issue con il log
+> Edyna e V-Reti usano lo stesso portale (Terranova PUF), che non ha
+> un'API: l'integrazione lo naviga come un browser (login, Utenze, Curve,
+> mese) e legge le tabelle della pagina, con lo stesso codice per
+> entrambi. Edyna è verificato su catture reali e provato in un Home
+> Assistant reale; V-Reti è stato provato da terminale su un account reale
+> (login, Utenze e un mese intero di curve, con lo stesso totale mostrato
+> dal portale) ma **non ancora in un Home Assistant reale**. Il portale è
+> molto lento (alcune richieste superano i 100 secondi, e una tabella
+> delle curve vuota si richiede di nuovo; su V-Reti è rimasta vuota anche
+> per ore, e l'integrazione riprova al giro successivo): il primo import
+> parte in background e può richiedere alcuni minuti. Se la
+> configurazione o il primo import falliscono, apri una issue con il log
 > (livello debug per `custom_components.contatore_letture`): il messaggio
 > d'errore indica a quale passo ci si è fermati.
-
-</details>
-
-<details>
-<summary><b>V-Reti (nome utente + password)</b></summary>
-
-Nessuna richiesta di abilitazione preventiva e **nessun OTP**: servono le
-credenziali del [Portale Utente V-Reti](https://snc.v-reti.it/), con
-l'**Identificativo** (è il nome utente, non l'indirizzo email) e la
-password. **Serve almeno un POD già associato al tuo account e validato dal
-distributore**: finché l'utenza è in attesa di validazione non compare tra
-le Utenze, e il wizard lo segnala invece di procedere a vuoto. I POD si
-scoprono automaticamente dall'account (solo le forniture elettriche di
-prelievo): se ce n'è più di uno potrai selezionarne uno o più.
-
-> [!WARNING]
-> V-Reti usa lo stesso portale di Edyna (Terranova PUF) e l'integrazione
-> lo legge con lo stesso codice. È stato provato da terminale su un
-> account reale (login, Utenze e un mese intero di curve, con lo stesso
-> totale mostrato dal portale), ma **non ancora in un Home Assistant
-> reale**. Anche questo portale è lento (fino a un minuto per un mese di
-> curve) e a volte risponde per ore con la tabella dei mesi vuota:
-> l'integrazione non avanza e riprova al giro successivo. Se la
-> configurazione o il primo import falliscono, apri una issue con il log
-> (livello debug per `custom_components.contatore_letture`).
 
 </details>
 
@@ -361,8 +347,7 @@ Ogni distributore pubblica i dati a modo suo, e l'integrazione si adatta:
 | Areti | Un mese solare chiuso alla volta, completato qualche giorno alla volta | Una volta al giorno |
 | E-Distribuzione | Il giorno precedente | Ogni giorno, a un orario scelto a caso tra le 16:00 e le 20:00 al momento della configurazione (diverso per ogni installazione, modificabile dalle opzioni) |
 | Ireti | Una curva a 15 minuti | Una volta al giorno, senza un orario fisso |
-| Edyna | Un mese per volta, un giorno per riga (da un giorno di ritardo; 11 giorni nella cattura del 05/11/2026, poi recuperati) | Dopo un orario scelto a caso tra le 06:00 e le 22:00 al momento della configurazione (diverso per ogni installazione, non modificabile dalle opzioni): una richiesta al giorno, poi un tentativo ogni ora finché manca solo il giorno precedente |
-| V-Reti | Un mese per volta, un giorno per riga (ritardo di pubblicazione non ancora osservato) | Come Edyna |
+| Edyna, V-Reti | Un mese per volta, un giorno per riga (Edyna da un giorno di ritardo, 11 giorni nella cattura del 05/11/2026 poi recuperati; ritardo di V-Reti non ancora osservato) | Dopo un orario scelto a caso tra le 06:00 e le 22:00 al momento della configurazione (diverso per ogni installazione, non modificabile dalle opzioni): una richiesta al giorno, poi un tentativo ogni ora finché manca solo il giorno precedente |
 | SET Distribuzione | Il giorno precedente, con il dettaglio orario (e i quarti d'ora) | Ogni sera, a un orario scelto a caso tra le 18:00 e le 22:00 al momento della configurazione (diverso per ogni installazione, non modificabile dalle opzioni) |
 
 **Mese solare chiuso** (Duereti, Unareti, RetiPiù, Reti Valtellina
