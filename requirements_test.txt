@@ -12,3 +12,9 @@ requests
 # istat_comuni.py). I test in test_api.py non ne hanno bisogno: pcf_common/api.py
 # non importa homeassistant.
 pytest-homeassistant-custom-component
+
+# Home Assistant 2026.10 vuole habluetooth 7.1.2, ma il vincolo sta in un file
+# che pip non legge: le versioni nuove non hanno piu' recover_adapter, che il
+# plugin di test sostituisce prima di ogni test. Da togliere o aggiornare quando
+# cambia la versione di pytest-homeassistant-custom-component.
+habluetooth==7.1.2; python_version >= "3.14"
