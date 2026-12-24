@@ -14,7 +14,6 @@ import csv
 import io
 import logging
 import re
-import time
 import zipfile
 from dataclasses import dataclass, field
 from datetime import date
@@ -29,9 +28,9 @@ from .const import (
     RESULT_POLL_INTERVAL_SECONDS,
     RESULT_POLL_MAX_ATTEMPTS,
     TOKEN_SAFETY_MARGIN_SECONDS,
-    TOKEN_VALIDITY_SECONDS,
 )
 from .date_utils import mese_precedente_completo
+from .token_cache import TokenCache, chiave_token
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -220,13 +219,17 @@ class PcfApiClient:
         client_id: str,
         secret_id: str,
         base_url: str,
+        cache: TokenCache | None = None,
     ) -> None:
         """base_url e' l'URL base delle API del distributore (es.
         "https://areaclienti.duereti.it/ClientiDueRetiWeb/public/misure"),
         da cui si derivano i tre endpoint. E' parametrico perche' questo
         client e' condiviso tra distributori diversi (stesso protocollo
         PCF, host diverso): vedi distributors/duereti.py e
-        distributors/unareti.py."""
+        distributors/unareti.py.
+
+        cache va condivisa tra tutti i client dell'istanza (vedi
+        token_cache.py); se omessa il client ne usa una propria."""
         self._session = session
         self._client_id = client_id
         self._secret_id = secret_id
@@ -234,15 +237,14 @@ class PcfApiClient:
         self._url_token = f"{self._base_url}/requestToken"
         self._url_export = f"{self._base_url}/requestExport"
         self._url_result = f"{self._base_url}/requestResult"
-        self._token: str | None = None
-        self._token_expiry: float = 0.0
+        self._cache = cache if cache is not None else TokenCache()
+        self._chiave = chiave_token(self._base_url, client_id, secret_id)
 
     async def async_assicura_token(self) -> None:
         """Si assicura di avere un token valido, riusando quello in cache.
 
-        A differenza di async_validate_credentials non forza il rinnovo: serve
-        al coordinator per sapere se la prima chiamata (requestToken) funziona,
-        senza sprecare richieste verso un'API che le blocca a intermittenza.
+        Serve al coordinator per sapere se la prima chiamata (requestToken)
+        funziona, distinguendo un problema di account da uno di recupero dati.
         """
         await self._get_token()
 
@@ -254,8 +256,11 @@ class PcfApiClient:
         restituisce nulla se la validazione ha successo. Metodo pubblico
         pensato per config_flow.py (evita di dover chiamare _get_token,
         un metodo interno, da fuori la classe).
+
+        Un token ancora attivo ottenuto con queste stesse credenziali basta
+        a dimostrarle valide: chiederne un altro verrebbe rifiutato.
         """
-        await self._get_token(force_refresh=True)
+        await self._get_token()
 
     @staticmethod
     def _token_dal_messaggio(messaggio: str | None) -> str | None:
@@ -277,29 +282,39 @@ class PcfApiClient:
         trovato = re.search(r"token\s*[:=]\s*([A-Za-z0-9+/_=-]{8,})", messaggio)
         return trovato.group(1) if trovato else None
 
-    def _memorizza_token(self, token: str, scadenza_intera: bool = True) -> str:
-        """Salva il token in cache con la relativa scadenza.
+    async def _get_token(self, rifiutato: str | None = None) -> str:
+        """Token attivo, chiedendone uno nuovo solo quando non ce n'è più uno.
 
-        Per un token recuperato da un messaggio di conflitto non sappiamo da
-        quanto sia già in uso: gli attribuiamo una validità residua prudente
-        invece dei 10 minuti pieni, così lo rinnoviamo prima che scada.
+        rifiutato: token a cui il distributore ha appena risposto 401. Viene
+        scartato, a meno che un altro client non l'abbia già sostituito.
+
+        Il lock è tenuto anche durante la richiesta: due client con le stesse
+        credenziali non devono chiedere un token nello stesso momento.
         """
-        self._token = token
-        durata = TOKEN_VALIDITY_SECONDS if scadenza_intera else TOKEN_SAFETY_MARGIN_SECONDS * 4
-        self._token_expiry = time.monotonic() + durata - TOKEN_SAFETY_MARGIN_SECONDS
-        return token
+        async with self._cache.lock(self._chiave):
+            attivo = await self._cache.async_leggi(self._chiave)
+            if attivo and attivo.token == rifiutato:
+                await self._cache.async_dimentica(self._chiave)
+                attivo = None
+            if attivo:
+                residuo = attivo.residuo()
+                if residuo > TOKEN_SAFETY_MARGIN_SECONDS:
+                    return attivo.token
+                # Sta per scadere: usarlo rischia un 401 a metà richiesta,
+                # chiederne un altro adesso un rifiuto. Si aspetta la scadenza.
+                await asyncio.sleep(residuo + 1)
 
-    async def _get_token(self, force_refresh: bool = False) -> str:
-        """Ottiene un token valido, richiedendone uno nuovo se scaduto o mancante.
+            token = await self._richiedi_token()
+            await self._cache.async_scrivi(self._chiave, token)
+            return token
 
-        Se ne esiste già uno attivo lato server, Duereti risponde 409 CONFLICT
-        (verificato) e mette il token attivo dentro il testo del messaggio,
+    async def _richiedi_token(self) -> str:
+        """Chiama requestToken.
+
+        Se esiste già un token attivo lato server, Duereti risponde 409
+        CONFLICT (verificato) e lo mette dentro il testo del messaggio,
         invece di emetterne uno nuovo: lo estraiamo e lo riusiamo.
         """
-        now = time.monotonic()
-        if not force_refresh and self._token and now < self._token_expiry:
-            return self._token
-
         payload = {"clientId": self._client_id, "secretId": self._secret_id}
 
         try:
@@ -319,11 +334,7 @@ class PcfApiClient:
             token = self._token_dal_messaggio(str(err))
             if token:
                 _LOGGER.debug("requestToken in conflitto: riuso il token indicato nel messaggio")
-                return self._memorizza_token(token, scadenza_intera=False)
-            if self._token:
-                _LOGGER.debug("requestToken in conflitto: riuso il token già in cache")
-                self._token_expiry = now + TOKEN_SAFETY_MARGIN_SECONDS
-                return self._token
+                return token
             raise
 
         if data.get("esito") != ESITO_OK:
@@ -336,14 +347,14 @@ class PcfApiClient:
                 _LOGGER.debug(
                     "requestToken: esiste già un token attivo, lo riuso da messaggio"
                 )
-                return self._memorizza_token(token, scadenza_intera=False)
+                return token
             raise PcfAuthError(data.get("message") or "Autenticazione fallita")
 
         token = data.get("token")
         if not token:
             raise PcfAuthError("Token mancante nella risposta")
 
-        return self._memorizza_token(token)
+        return token
 
     async def _json_or_raise(self, resp: aiohttp.ClientResponse) -> dict:
         """Legge il body JSON (anche in caso di errore: il manuale conferma che
@@ -433,7 +444,6 @@ class PcfApiClient:
                 f"{MAX_DATE_RANGE_MONTHS} mesi"
             )
 
-        token = await self._get_token()
         body = {
             # Confermato via test reale: il formato corretto è yyyy-mm-dd
             # (l'esempio JSON del manuale), non dd-mm-yyyy come diceva il
@@ -443,11 +453,16 @@ class PcfApiClient:
             "mode": mode,
             "supplyPoints": [{"supplyPoint": p["pod"], "df": p["df"]} for p in pods],
         }
-        headers = {"Authorization": token}
+        token = await self._get_token()
         try:
-            _log_richiesta(self._url_export, body, headers)
-            async with self._session.post(self._url_export, json=body, headers=headers) as resp:
-                data = await self._json_or_raise(resp)
+            try:
+                data = await self._post_export(body, token)
+            except PcfAuthError:
+                # Il token in cache può scadere prima del previsto (es. se
+                # recuperato da un 409, che non ne dice l'età): un solo rinnovo.
+                _LOGGER.debug("requestExport: token rifiutato (401), lo rinnovo e ritento")
+                token = await self._get_token(rifiutato=token)
+                data = await self._post_export(body, token)
         except PcfValidationError as err:
             # Quando esiste già un'elaborazione in corso per gli stessi dati,
             # Duereti risponde 400 e restituisce il ticket di quella esistente
@@ -472,6 +487,12 @@ class PcfApiClient:
         if not ticket:
             raise PcfApiError("Ticket mancante nella risposta di requestExport")
         return ticket
+
+    async def _post_export(self, body: dict, token: str) -> dict:
+        headers = {"Authorization": token}
+        _log_richiesta(self._url_export, body, headers)
+        async with self._session.post(self._url_export, json=body, headers=headers) as resp:
+            return await self._json_or_raise(resp)
 
     async def request_result(self, ticket: str) -> bytes:
         """Esegue il polling su requestResult finché il file non è pronto.
@@ -508,7 +529,7 @@ class PcfApiClient:
                     raise
                 _LOGGER.debug("requestResult: token rifiutato (401), forzo il rinnovo e ritento")
                 token_gia_rinnovato = True
-                await self._get_token(force_refresh=True)
+                await self._get_token(rifiutato=token)
                 continue
             except PcfRateLimitError as err:
                 _LOGGER.warning("requestResult: limite richieste raggiunto (429), attendo di più (%s)", err)
@@ -566,6 +587,10 @@ class PcfApiClient:
                 )
                 await asyncio.sleep(RESULT_POLL_INTERVAL_SECONDS)
                 continue
+
+            # Token accettato: un 401 a un tentativo successivo, mezz'ora dopo,
+            # è di nuovo una possibile scadenza e non un rifiuto persistente.
+            token_gia_rinnovato = False
 
             if data.get("esito") == ESITO_OK and data.get("File"):
                 return self._decode_file_field(data["File"])

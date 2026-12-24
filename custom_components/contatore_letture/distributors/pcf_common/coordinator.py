@@ -70,6 +70,7 @@ from .date_utils import (
     ultimo_mese_chiuso,
 )
 from .statistics import async_get_ultima_data_disponibile, async_import_curva
+from .token_store import token_cache
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -160,7 +161,7 @@ class PcfCoordinator(DataUpdateCoordinator):
         self._pods = pods
         self._display_name = display_name
         session = async_get_clientsession(hass)
-        self.api = PcfApiClient(session, client_id, secret_id, base_url)
+        self.api = PcfApiClient(session, client_id, secret_id, base_url, token_cache(hass))
         self._background_task = None
         self.pending_since: datetime | None = None  # per il sensore di stato/attesa
         self.pending_ticket: str | None = None
