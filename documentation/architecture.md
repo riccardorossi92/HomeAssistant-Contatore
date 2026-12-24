@@ -19,6 +19,8 @@ contatore_letture/
     vreti.py                    # Portale/DISPLAY_NAME/PIVA V-Reti (sottile, su puf_common)
     pcf_common/                   # libreria condivisa Duereti/Unareti/RetiPiù/RE.V.V.
       api.py                       # client requestToken/requestExport/requestResult
+      token_cache.py               # token attivo condiviso tra i client (no import da homeassistant)
+      token_store.py               # la stessa cache salvata in .storage
       coordinator.py                 # cursore mensile per POD (mese chiuso), retry ticket
       date_utils.py                   # helper di mese puri (no import da homeassistant)
       statistics.py                   # import external statistics + gestione DST

@@ -49,9 +49,9 @@ CONF_PENDING_DATA_DA = "pending_data_da"
 CONF_PENDING_DATA_A = "pending_data_a"
 CONF_PENDING_IS_BACKFILL = "pending_is_backfill"
 
-# Il token dichiarato dal manuale è valido 10 minuti. Un margine troppo ampio
-# fa scattare il 409 CONFLICT (richiesta di nuovo token mentre il precedente
-# è ancora attivo lato server), quindi lo teniamo piccolo.
+# Il token dichiarato dal manuale è valido 10 minuti e non se ne può chiedere
+# un altro finché è attivo. Negli ultimi secondi (il margine) non lo si usa né
+# lo si rinnova: si aspetta che scada (vedi _get_token in api.py).
 TOKEN_VALIDITY_SECONDS = 600
 TOKEN_SAFETY_MARGIN_SECONDS = 15
 

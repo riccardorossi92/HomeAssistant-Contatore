@@ -19,6 +19,7 @@ from .api import (
     PcfRateLimitError,
     PcfValidationError,
 )
+from .token_store import token_cache
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -72,7 +73,7 @@ async def async_valida_credenziali(
     ('invalid_auth' o 'cannot_connect').
     """
     session = async_get_clientsession(hass)
-    client = PcfApiClient(session, client_id, secret_id, base_url)
+    client = PcfApiClient(session, client_id, secret_id, base_url, token_cache(hass))
     try:
         await client.async_validate_credentials()
     except PcfAuthError:
@@ -103,7 +104,7 @@ async def async_valida_pod(
       aggiornamento.
     """
     session = async_get_clientsession(hass)
-    client = PcfApiClient(session, client_id, secret_id, base_url)
+    client = PcfApiClient(session, client_id, secret_id, base_url, token_cache(hass))
     try:
         verifica = await client.async_valida_pod(pod, df)
     except PcfValidationError as err:
