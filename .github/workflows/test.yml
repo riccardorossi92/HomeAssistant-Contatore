@@ -29,6 +29,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements_test.txt
+          # Secondo passaggio con i vincoli di Home Assistant: senza, pip prende
+          # versioni piu' nuove di quelle che usano gli utenti e i test possono
+          # rompersi per motivi che non riguardano l'integrazione.
+          vincoli=$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')
+          pip install -r requirements_test.txt -c "$vincoli"
 
       - name: Run pytest
         run: pytest -q

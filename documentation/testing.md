@@ -5,8 +5,13 @@ Home Assistant, che non supporta più il 3.12). La CI gira su 3.13 e 3.14.
 
 ```bash
 pip install -r requirements_test.txt
+pip install -r requirements_test.txt -c "$(python -c 'import homeassistant, pathlib; print(pathlib.Path(homeassistant.__file__).parent / "package_constraints.txt")')"
 pytest
 ```
+
+Il secondo `pip install` riporta le dipendenze alle versioni che usa Home
+Assistant: pip non legge da solo il suo file di vincoli, e senza i test possono
+rompersi per pacchetti più nuovi che l'integrazione nemmeno usa.
 
 Lint (stessa config della CI, `pyproject.toml`):
 
