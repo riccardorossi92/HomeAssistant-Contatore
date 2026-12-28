@@ -174,15 +174,15 @@ ABBANDONO_CODA_DOPO_GIORNI = 7
 # giorni in un colpo solo.
 MAX_GIORNI_IN_CODA = 30
 
-# Orario di default scelto a caso, una volta per installazione, tra le 16:00
-# e le 20:00 (minuti compresi): cosi' le installazioni non chiedono tutte
+# Orario di default scelto a caso, una volta per installazione, tra le 13:00
+# e le 17:00 (minuti compresi): cosi' le installazioni non chiedono tutte
 # i dati nello stesso momento. Il dato del giorno prima e' risultato
-# disponibile gia' alle 18:00 (21/08/2026); le 16 sono un anticipo non
-# ancora verificato, coperto comunque dalla coda: se il giorno non c'e'
-# ancora, viene riprovato ai cicli successivi. Un orario impostato a mano
-# dalle opzioni sostituisce quello casuale.
-ORARIO_CASUALE_DA_MINUTI = 16 * 60
-ORARIO_CASUALE_A_MINUTI = 20 * 60
+# disponibile poco dopo le 12:00, ma non poco prima (issue #45, un solo
+# utente, 27-28/12/2026): se il giorno non c'e' ancora, la coda lo fa
+# riprovare ai cicli successivi. Un orario impostato a mano dalle opzioni
+# sostituisce quello casuale; le entry gia' configurate tengono il loro.
+ORARIO_CASUALE_DA_MINUTI = 13 * 60
+ORARIO_CASUALE_A_MINUTI = 17 * 60
 
 
 def orario_casuale() -> str:

@@ -313,7 +313,7 @@
       },
       "orario": {
         "title": "Time of the daily request",
-        "description": "From what time to ask the distributor for the previous day's data. Currently: {orario_attuale}.\n\nThe initial time was chosen at random between 16:00 and 20:00, so that installations do not all query the distributor at the same moment; the one set here replaces it. The request is made at the first update (one per hour) after this time.\n\nThe time at which the data is published is not documented and may vary: if you notice that data is often not returned, try moving it later. A day that was not obtained is not lost anyway: it goes into the queue of days to retry.",
+        "description": "From what time to ask the distributor for the previous day's data. Currently: {orario_attuale}.\n\nThe initial time was chosen at random between 13:00 and 17:00, so that installations do not all query the distributor at the same moment; the one set here replaces it. The request is made at the first update (one per hour) after this time.\n\nThe time at which the data is published is not documented and may vary: if you notice that data is often not returned, try moving it later. A day that was not obtained is not lost anyway: it goes into the queue of days to retry.",
         "data": {
           "orario_richiesta": "Time"
         }

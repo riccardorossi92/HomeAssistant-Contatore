@@ -345,7 +345,7 @@ Ogni distributore pubblica i dati a modo suo, e l'integrazione si adatta:
 |---|---|---|
 | Duereti, Unareti, RetiPiù, Reti Valtellina Valchiavenna | Un mese solare chiuso alla volta | Una volta al giorno, la sera, a un orario scelto a caso tra le 18:00 e le 22:00 al momento della configurazione (diverso per ogni installazione; il dato del giorno prima esce nel pomeriggio) |
 | Areti | Un mese solare chiuso alla volta, completato qualche giorno alla volta | Una volta al giorno |
-| E-Distribuzione | Il giorno precedente | Ogni giorno, a un orario scelto a caso tra le 16:00 e le 20:00 al momento della configurazione (diverso per ogni installazione, modificabile dalle opzioni) |
+| E-Distribuzione | Il giorno precedente | Ogni giorno, a un orario scelto a caso tra le 13:00 e le 17:00 al momento della configurazione (diverso per ogni installazione, modificabile dalle opzioni) |
 | Ireti | Una curva a 15 minuti | Una volta al giorno, senza un orario fisso |
 | Edyna, V-Reti | Un mese per volta, un giorno per riga (Edyna da un giorno di ritardo, 11 giorni nella cattura del 05/11/2026 poi recuperati; ritardo di V-Reti non ancora osservato) | Dopo un orario scelto a caso tra le 06:00 e le 22:00 al momento della configurazione (diverso per ogni installazione, non modificabile dalle opzioni): una richiesta al giorno, poi un tentativo ogni ora finché manca solo il giorno precedente |
 | SET Distribuzione | Il giorno precedente, con il dettaglio orario (e i quarti d'ora) | Ogni sera, a un orario scelto a caso tra le 18:00 e le 22:00 al momento della configurazione (diverso per ogni installazione, non modificabile dalle opzioni) |

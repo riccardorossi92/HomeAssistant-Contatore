@@ -607,7 +607,7 @@ async def test_edist_un_solo_pod_crea_entry_subito(hass, _arera_sconosciuto, edi
     assert res["data"]["distributor"] == "edistribuzione"
     assert res["data"][CONF_PODS] == ["IT001E00000009"]
     assert res["data"][CONF_REFRESH_TOKEN] == "ref-nuovo"
-    assert "16:00" <= res["options"][CONF_ORARIO_RICHIESTA] <= "20:00"
+    assert "13:00" <= res["options"][CONF_ORARIO_RICHIESTA] <= "17:00"
 
 
 async def test_edist_nessun_pod_sull_account_abortisce(hass, _arera_sconosciuto, edist_mocks):

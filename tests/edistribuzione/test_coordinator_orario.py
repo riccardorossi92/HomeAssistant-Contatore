@@ -1,5 +1,5 @@
 """Orario della richiesta giornaliera: casuale per installazione tra le
-16:00 e le 20:00, salvo un orario impostato a mano dalle opzioni."""
+13:00 e le 17:00, salvo un orario impostato a mano dalle opzioni."""
 from __future__ import annotations
 
 from datetime import date, time
@@ -24,21 +24,21 @@ async def _fuso_utc(hass):
     await hass.config.async_set_time_zone("UTC")
 
 
-def test_orario_casuale_resta_tra_16_e_20():
-    with patch("random.randint", side_effect=[16 * 60, 20 * 60, 16 * 60 + 21]):
+def test_orario_casuale_resta_tra_13_e_17():
+    with patch("random.randint", side_effect=[13 * 60, 17 * 60, 13 * 60 + 21]):
         assert [orario_casuale(), orario_casuale(), orario_casuale()] == [
-            "16:00",
-            "20:00",
-            "16:21",
+            "13:00",
+            "17:00",
+            "13:21",
         ]
     for _ in range(200):
-        assert "16:00" <= orario_casuale() <= "20:00"
+        assert "13:00" <= orario_casuale() <= "17:00"
 
 
 async def test_entry_senza_orario_ne_riceve_uno_casuale_e_lo_tiene(hass, make_edist_coordinator):
     coordinator = make_edist_coordinator()
     orario = coordinator.entry.options[CONF_ORARIO_RICHIESTA]
-    assert "16:00" <= orario <= "20:00"
+    assert "13:00" <= orario <= "17:00"
     assert coordinator._orario_richiesta == time.fromisoformat(orario)
 
     # Un nuovo coordinator sulla stessa entry (riavvio) non lo cambia.
